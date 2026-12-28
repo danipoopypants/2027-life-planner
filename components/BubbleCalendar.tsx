@@ -1,0 +1,266 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSupabaseClient } from "@/lib/supabase/client";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+
+interface CalendarEvent {
+  id: string;
+  title: string;
+  date?: string;
+  start_time?: string;
+  description?: string | null;
+  url?: string | null;
+  all_day?: boolean;
+}
+
+function formatDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export default function BubbleCalendar({ expanded = false }: { expanded?: boolean }) {
+  const supabase = useSupabaseClient();
+  const [viewDate, setViewDate] = useState<Date | null>(null);
+  const [today, setToday] = useState<Date | null>(null);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [newTitle, setNewTitle] = useState("");
+  const [newDescription, setNewDescription] = useState("");
+  const [newUrl, setNewUrl] = useState("");
+  const [newTime, setNewTime] = useState("09:00");
+  const [isAllDay, setIsAllDay] = useState(false);
+  const [poppingDate, setPoppingDate] = useState<string | null>(null);
+  const popTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    const now = new Date();
+    setViewDate(now);
+    setToday(now);
+  }, []);
+
+  const year = viewDate ? viewDate.getFullYear() : 2026;
+  const month = viewDate ? viewDate.getMonth() : 11;
+
+  useEffect(() => {
+    if (!supabase || !viewDate) return;
+    let active = true;
+    (async () => {
+      const start = formatDate(new Date(year, month, 1));
+      const end = formatDate(new Date(year, month + 1, 0));
+      const { data } = await supabase
+        .from("calendar_events")
+        .select("*")
+        .gte("start_time", `${start}T00:00:00`)
+        .lte("start_time", `${end}T23:59:59`);
+      if (active && data) setEvents(data);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [supabase, viewDate, year, month]);
+
+  const eventsByDate = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const e of events) {
+      const raw = (e.start_time || e.date || "").slice(0, 10);
+      if (!raw) continue;
+      const list = map.get(raw) ?? [];
+      list.push(e);
+      map.set(raw, list);
+    }
+    return map;
+  }, [events]);
+
+  if (!viewDate || !today) return null;
+
+  const todayObj = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDay = new Date(year, month, 1).getDay();
+
+  const handleBubbleClick = (dateStr: string, past: boolean) => {
+    if (past) return;
+    setPoppingDate(dateStr);
+    if (popTimer.current) clearTimeout(popTimer.current);
+    popTimer.current = window.setTimeout(() => setPoppingDate(null), 420);
+    setSelectedDate(dateStr);
+  };
+
+  const handleAddEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase || !selectedDate || !newTitle.trim()) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const startIso = isAllDay
+      ? new Date(`${selectedDate}T00:00:00`).toISOString()
+      : new Date(`${selectedDate}T${newTime || "09:00"}:00`).toISOString();
+    const { data } = await supabase
+      .from("calendar_events")
+      .insert({
+        title: newTitle.trim(),
+        start_time: startIso,
+        description: newDescription.trim() || null,
+        url: newUrl.trim() || null,
+        all_day: isAllDay,
+        user_id: user.id,
+      })
+      .select("*")
+      .single();
+    if (data) {
+      setEvents((prev) => [...prev, data]);
+      window.dispatchEvent(new Event("calendar:updated"));
+    }
+    setNewTitle("");
+    setNewDescription("");
+    setNewUrl("");
+    setIsAllDay(false);
+  };
+
+  const cells: (number | null)[] = [];
+  for (let i = 0; i < firstDay; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+
+  return (
+    <div className={`w-full ${expanded ? "p-6" : "max-w-sm p-4"} bg-[#07262C]/70 backdrop-blur-md border border-cyan-200/20 rounded-3xl shadow-xl`}>
+      <div className="flex items-center justify-between mb-3">
+        <button
+          onClick={() => setViewDate(new Date(year, month - 1, 1))}
+          className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-cyan-100 transition"
+          aria-label="Previous month"
+        >
+          <ChevronLeft className="w-3.5 h-3.5" />
+        </button>
+        <h3 className="text-xs font-semibold tracking-wider uppercase text-cyan-50">
+          {viewDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+        </h3>
+        <button
+          onClick={() => setViewDate(new Date(year, month + 1, 1))}
+          className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-cyan-100 transition"
+          aria-label="Next month"
+        >
+          <ChevronRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-cyan-200/60 mb-1.5">
+        {["S", "M", "T", "W", "T", "F", "S"].map((w, i) => (
+          <div key={i}>{w}</div>
+        ))}
+      </div>
+
+      <div className={`grid grid-cols-7 ${expanded ? "gap-x-3 gap-y-4 py-2" : "gap-1.5"} place-items-center`}>
+        {cells.map((d, i) => {
+          if (!d) return <div key={`e-${i}`} className="w-8 h-8" />;
+          const cellDate = new Date(year, month, d);
+          const dateStr = formatDate(cellDate);
+          const past = cellDate < todayObj;
+          const isToday = cellDate.getTime() === todayObj.getTime();
+          const dayEvents = eventsByDate.get(dateStr) ?? [];
+          const isPopping = poppingDate === dateStr;
+
+          if (past) {
+            return (
+              <div
+                key={dateStr}
+                title="Passed"
+                className="w-8 h-8 flex items-center justify-center text-[11px] text-cyan-100/25 select-none"
+              >
+                {d}
+              </div>
+            );
+          }
+
+          return (
+            <button
+              key={dateStr}
+              onClick={() => handleBubbleClick(dateStr, past)}
+              className={`relative w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-medium transition-transform duration-200 cursor-pointer ${
+                isPopping ? "scale-125 opacity-80" : "hover:scale-110"
+              }`}
+            >
+              <svg viewBox="0 0 40 40" className="absolute inset-0 w-full h-full pointer-events-none">
+                <defs>
+                  <linearGradient id={`irid-tl-${d}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#F472B6" stopOpacity="0.95" />
+                    <stop offset="45%" stopColor="#38BDF8" stopOpacity="0.95" />
+                    <stop offset="80%" stopColor="#A3E635" stopOpacity="0.9" />
+                    <stop offset="100%" stopColor="#FDE047" stopOpacity="0.85" />
+                  </linearGradient>
+                  <linearGradient id={`irid-br-${d}`} x1="100%" y1="100%" x2="0%" y2="0%">
+                    <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.9" />
+                    <stop offset="50%" stopColor="#E879F9" stopOpacity="0.9" />
+                    <stop offset="100%" stopColor="#FACC15" stopOpacity="0.85" />
+                  </linearGradient>
+                </defs>
+                <circle
+                  cx="20"
+                  cy="20"
+                  r="18"
+                  fill={isToday ? "rgba(255, 255, 255, 0.28)" : "rgba(6, 30, 36, 0.35)"}
+                  stroke={isToday ? "#FDBA74" : "rgba(255, 255, 255, 0.85)"}
+                  strokeWidth={isToday ? "1.6" : "1.2"}
+                />
+                <path
+                  d="M 7 18 A 13 13 0 0 1 22 7"
+                  fill="none"
+                  stroke={`url(#irid-tl-${d})`}
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M 33 22 A 13 13 0 0 1 18 33"
+                  fill="none"
+                  stroke={`url(#irid-br-${d})`}
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M 10 14 A 10 10 0 0 1 16 9.5"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+                <circle cx="28.5" cy="27.5" r="1.1" fill="#FFFFFF" />
+              </svg>
+
+              <span className={`relative z-10 ${isToday ? "text-amber-200 font-bold" : "text-white"}`}> {d} </span> {dayEvents.length > 0 && ( <span className="absolute -bottom-0.5 w-1.5 h-1.5 rounded-full bg-white text-[#183830] font-semibold z-10" /> )} </button> ); })} </div> {selectedDate && ( <div className="mt-3 pt-3 border-t border-cyan-200/15 text-xs"> <div className="flex items-center justify-between mb-1.5"> <span className="font-medium text-cyan-100">{selectedDate}</span> <button onClick={() => setSelectedDate(null)} className="text-cyan-200/60 hover:"> <X className="w-3.5 h-3.5" /> </button> </div> {(eventsByDate.get(selectedDate) ?? []).map((ev) => ( <p key={ev.id} className="text-[11px] text-cyan-50/90 mb-1"> • {ev.title} </p> ))} <form onSubmit={handleAddEvent} className="space-y-2 mt-2"> <div className="flex gap-1.5"> <input type="text" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Event title..." required className="flex-1 min-w-0 bg-white/10 border border-cyan-200/20 rounded-lg px-2.5 py-1.5 text-[11px] placeholder:text-cyan-200/45 focus:outline-none focus:border-cyan-300" /> <button type="submit" className="px-3 py-1.5 rounded-lg bg-white hover:bg-sky-50 text-[11px] font-semibold text-[#183830] cursor-pointer" > Add </button> </div> <div className="flex flex-wrap items-center gap-2"> <button type="button" onClick={() => setIsAllDay((v) => !v)} className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition cursor-pointer ${
+                  isAllDay
+                    ? "bg-amber-400/20 border-amber-300/40 text-amber-200"
+                    : "bg-white/5 border-cyan-200/20 text-cyan-200/75 hover:text-white"
+                }`}
+              >
+                All day
+              </button>
+              {!isAllDay && (
+                <input
+                  type="time"
+                  value={newTime}
+                  onChange={(e) => setNewTime(e.target.value)}
+                  className="bg-white/10 border border-cyan-200/20 rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-cyan-300"
+                />
+              )}
+              <input
+                type="url"
+                value={newUrl}
+                onChange={(e) => setNewUrl(e.target.value)}
+                placeholder="URL (optional, https://...)"
+                className="flex-1 min-w-[140px] bg-white/10 border border-cyan-200/20 rounded-lg px-2.5 py-1 text-[11px] text-white placeholder:text-cyan-200/45 focus:outline-none focus:border-cyan-300"
+              />
+            </div>
+
+            <textarea
+              rows={2}
+              value={newDescription}
+              onChange={(e) => setNewDescription(e.target.value)}
+              placeholder="Description (optional)..."
+              className="w-full bg-white/10 border border-cyan-200/20 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder:text-cyan-200/45 focus:outline-none focus:border-cyan-300"
+            />
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

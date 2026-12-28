@@ -1,8 +1,25 @@
 @import "tailwindcss";
 
+/* Warm Editorial palette */
+@theme {
+  --color-cream: #FAF7F2;
+  --color-sand: #EFE9DF;
+  --color-espresso: #2C241E;
+  --color-terracotta: #C86D51;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #FAF7F2;
+  --foreground: #2C241E;
+}
+
+/* Koi Pond palette */
+@theme {
+  --color-pond-deep: #0B353E;
+  --color-pond-teal: #134E5B;
+  --color-koi: #ffffff;
+  --color-lily: #8FB359;
+  --color-frost: #0D3B44;
 }
 
 @theme inline {
@@ -12,15 +29,72 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@keyframes warm-gradient {
+  0%, 100% {
+    background-position: 0% 50%;
   }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+.animate-warm-gradient {
+  animation: warm-gradient 7s ease infinite;
+  background-size: 200% 200%;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+
+/* === Frosty White-Blue Glassmorphism Theme === */
+[class*="bg-[#07262C]"],
+[class*="bg-[#072930]"],
+[class*="bg-[#0B3942]"] {
+  background: linear-gradient(
+    135deg,
+    rgba(235, 248, 255, 0.18) 0%,
+    rgba(186, 230, 253, 0.11) 100%
+  ) !important;
+  backdrop-filter: blur(22px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(140%) !important;
+  border-color: rgba(224, 242, 254, 0.34) !important;
+  box-shadow:
+    0 12px 36px rgba(4, 24, 32, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+}
+
+/* Slightly brighter frost on hoverable cards */
+[class*="hover:bg-[#09323A]"]:hover,
+[class*="bg-[#07262C]"]:hover {
+  border-color: rgba(224, 242, 254, 0.45) !important;
+}
+
+
+/* === Baby Pink (#ffffff) Accent Override === */
+.bg-koi { background-color: #ffffff !important; color: #183830 !important; }
+.hover\:bg-koi:hover { background-color: #f0f9ff !important; color: #183830 !important; }
+.text-koi { color: #ffffff !important; }
+.border-koi { border-color: #ffffff !important; }
+.ring-koi\/70 { --tw-ring-color: rgba(255, 255, 255, 0.7) !important; }
+
+
+/* === Crisp Dark Teal (#183830) Text on Solid White Buttons === */
+button.bg-white,
+a.bg-white,
+[class~="bg-white"] {
+  color: #183830 !important;
+}
+button.bg-white svg,
+a.bg-white svg,
+[class~="bg-white"] svg {
+  color: #183830 !important;
+}
+
+
+/* === Global Shanti Font Theme === */
+body, button, input, textarea, select {
+  font-family: var(--font-calligraphy), sans-serif !important;
 }

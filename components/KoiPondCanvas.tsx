@@ -97,13 +97,17 @@ export default function KoiPondCanvas() {
     ro.observe(container);
 
     const cx = width * 0.5;
-    const cy = height * 0.5;
+    const cy = height * 0.48;
+    const maxHoriz = Math.max(55, width * 0.5 - 76);
+    const maxVert = Math.max(85, height * 0.5 - 125);
     koiRef.current = ROUTES.map((route, i) => {
       const phase = (i / ROUTES.length) * Math.PI * 2;
-      const ampX = 110 + (i % 3) * 55;
-      const ampY = 60 + (i % 3) * 35;
-      const baseX = cx + Math.cos(phase) * 130;
-      const baseY = cy + Math.sin(phase) * 90;
+      const ampX = Math.min(110 + (i % 3) * 55, maxHoriz * 0.58);
+      const ampY = Math.min(60 + (i % 3) * 35, maxVert * 0.58);
+      const orbitX = Math.min(130, maxHoriz * 0.42);
+      const orbitY = Math.min(90, maxVert * 0.42);
+      const baseX = cx + Math.cos(phase) * orbitX;
+      const baseY = cy + Math.sin(phase) * orbitY;
       return {
         i, route, phase,
         speed: 0.22 + (i % 3) * 0.05,
@@ -185,6 +189,11 @@ export default function KoiPondCanvas() {
         }
         k.x += moveX * Math.min(1, dt * 4.5);
         k.y += moveY * Math.min(1, dt * 4.5);
+      }
+      if (width > 0 && height > 0) {
+        const padX = Math.min(72, width * 0.2);
+        k.x = Math.min(width - padX, Math.max(padX, k.x));
+        k.y = Math.min(height - 135, Math.max(92, k.y));
       }
 
       const sway = Math.sin(t * 2.5 + k.i) * 4.5;
@@ -283,8 +292,10 @@ export default function KoiPondCanvas() {
       koiRef.current.forEach((k, i) => {
         const el = badgeRefs.current[i];
         if (!el) return;
-        el.style.left = `${k.x + Math.cos(k.heading) * 12}px`;
-        el.style.top = `${k.y - 34}px`;
+        const rawLeft = k.x + Math.cos(k.heading) * 12;
+        const clampedLeft = Math.min(width - 66, Math.max(66, rawLeft));
+        el.style.left = `${clampedLeft}px`;
+        el.style.top = `${Math.max(76, k.y - 34)}px`;
         el.style.transform = "translate(-50%, -100%)";
         el.style.opacity = k.hovered ? "1" : "0.88";
         el.style.display = "block";

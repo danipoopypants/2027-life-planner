@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSupabaseClient } from "@/lib/supabase/client";
-import { AlertCircle, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2 } from "lucide-react";
 
 export default function LoginPage() {
   const supabase = useSupabaseClient();
   const router = useRouter();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,6 +28,21 @@ export default function LoginPage() {
       return;
     }
 
+    if (mode === "forgot") {
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${origin}/settings`,
+      });
+      setLoading(false);
+      if (resetErr) {
+        setError(resetErr.message || "Could not send reset email.");
+        return;
+      }
+      setInfoMsg("Password reset link sent! Check your email inbox.");
+      setMode("signin");
+      return;
+    }
+
     if (mode === "signin") {
       const { error: err } = await supabase.auth.signInWithPassword({ email, password });
       setLoading(false);
@@ -39,7 +54,6 @@ export default function LoginPage() {
       return;
     }
 
-    // Sign Up flow
     if (password.length < 6) {
       setError("Password must be at least 6 characters.");
       setLoading(false);
@@ -88,49 +102,52 @@ export default function LoginPage() {
         className="relative z-10 w-full max-w-md rounded-3xl border border-cyan-100/35 backdrop-blur-2xl p-8 sm:p-10 shadow-2xl space-y-6"
       >
         <div className="space-y-1.5 text-center">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-cyan-100/25 text-[11px] uppercase tracking-[0.2em] text-cyan-100">
-            <Sparkles className="w-3 h-3 text-amber-200" />
-            Planner 2027
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-amber-50 pt-1">
-            {mode === "signin" ? "Welcome Back" : "Create Account"}
+          <h1 className="text-2xl sm:text-3xl font-semibold text-amber-50">
+            {mode === "signin"
+              ? "Welcome Back"
+              : mode === "signup"
+              ? "Create Account"
+              : "Reset Password"}
           </h1>
           <p className="text-xs text-cyan-100/75">
             {mode === "signin"
               ? "Sign in to your koi pond workspace."
-              : "Set up your personal Planner 2027 space."}
+              : mode === "signup"
+              ? "Set up your personal koi pond workspace."
+              : "Enter your email to receive a password reset link."}
           </p>
         </div>
 
-        {/* Mode Switcher Tabs */}
-        <div className="grid grid-cols-2 gap-1.5 rounded-full bg-white/10 border border-cyan-100/20 p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("signin");
-              setError("");
-              setInfoMsg("");
-            }}
-            className={`py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
-              mode === "signin" ? "bg-white text-[#183830] shadow" : "text-cyan-100/80 hover:text-white"
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("signup");
-              setError("");
-              setInfoMsg("");
-            }}
-            className={`py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
-              mode === "signup" ? "bg-white text-[#183830] shadow" : "text-cyan-100/80 hover:text-white"
-            }`}
-          >
-            Sign Up
-          </button>
-        </div>
+        {mode !== "forgot" && (
+          <div className="grid grid-cols-2 gap-1.5 rounded-full bg-white/10 border border-cyan-100/20 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signin");
+                setError("");
+                setInfoMsg("");
+              }}
+              className={`py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
+                mode === "signin" ? "bg-white text-[#183830] shadow" : "text-cyan-100/80 hover:text-white"
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signup");
+                setError("");
+                setInfoMsg("");
+              }}
+              className={`py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
+                mode === "signup" ? "bg-white text-[#183830] shadow" : "text-cyan-100/80 hover:text-white"
+              }`}
+            >
+              Sign Up
+            </button>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === "signup" && (
@@ -166,21 +183,38 @@ export default function LoginPage() {
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="password" className="block text-xs uppercase tracking-wider text-cyan-100/80">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete={mode === "signin" ? "current-password" : "new-password"}
-              placeholder={mode === "signup" ? "Min. 6 characters" : "••••••••"}
-              required
-              className="flex w-full rounded-xl border border-cyan-100/25 bg-white/10 px-4 py-2.5 text-sm text-white placeholder:text-cyan-100/40 outline-none focus:border-white transition-colors"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
+          {mode !== "forgot" && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="password" className="block text-xs uppercase tracking-wider text-cyan-100/80">
+                  Password
+                </label>
+                {mode === "signin" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("forgot");
+                      setError("");
+                      setInfoMsg("");
+                    }}
+                    className="text-[11px] text-cyan-200 hover:text-white underline underline-offset-2 transition cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <input
+                id="password"
+                type="password"
+                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                placeholder={mode === "signup" ? "Min. 6 characters" : "••••••••"}
+                required
+                className="flex w-full rounded-xl border border-cyan-100/25 bg-white/10 px-4 py-2.5 text-sm text-white placeholder:text-cyan-100/40 outline-none focus:border-white transition-colors"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </div>
+          )}
 
           {error && (
             <div className="rounded-xl border border-rose-400/40 bg-rose-500/20 px-3.5 py-2.5 text-xs text-rose-100 flex items-center gap-2">
@@ -205,13 +239,31 @@ export default function LoginPage() {
               {loading
                 ? mode === "signin"
                   ? "Signing in…"
-                  : "Creating account…"
+                  : mode === "signup"
+                  ? "Creating account…"
+                  : "Sending reset link…"
                 : mode === "signin"
                 ? "Sign In"
-                : "Create Account"}
+                : mode === "signup"
+                ? "Create Account"
+                : "Send Reset Link"}
             </span>
             <ArrowRight size={16} className="text-[#183830]" />
           </button>
+
+          {mode === "forgot" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signin");
+                setError("");
+                setInfoMsg("");
+              }}
+              className="w-full text-center text-xs text-cyan-200/80 hover:text-white pt-1 cursor-pointer"
+            >
+              ← Back to Sign In
+            </button>
+          )}
         </form>
       </div>
     </div>

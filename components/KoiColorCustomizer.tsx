@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Fish, Palette, Plus, RotateCcw, Sparkles, X } from "lucide-react";
+import Link from "next/link";
+import { Fish, Palette, Plus, RotateCcw, Settings, Sparkles, X } from "lucide-react";
 import {
   DEFAULT_KOI_ORANGE,
   DEFAULT_KOI_THEME,
@@ -47,7 +48,7 @@ export default function KoiColorCustomizer() {
   }
 
   return (
-    <div className="fixed bottom-4 left-20 z-30">
+    <div className="fixed bottom-4 left-16 z-30 flex flex-col items-start">
       {open && (
         <div className="mb-3 w-[320px] sm:w-[360px] rounded-3xl bg-[#07262C]/90 backdrop-blur-2xl border border-cyan-100/30 p-4 shadow-2xl text-white space-y-3.5">
           <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
@@ -215,14 +216,25 @@ export default function KoiColorCustomizer() {
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-white hover:bg-sky-50 text-[#183830] text-xs font-semibold shadow-xl border border-white transition cursor-pointer"
-      >
-        <Fish className="w-4 h-4 text-[#183830]" />
-        <span>Change Fish Colour</span>
-      </button>
+      <div className="flex items-center gap-2">
+        <Link
+          href="/settings"
+          title="Account & Settings"
+          className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-white hover:bg-sky-50 text-[#183830] text-xs font-semibold shadow-xl border border-white transition cursor-pointer"
+        >
+          <Settings className="w-4 h-4 text-[#183830]" />
+          <span>Settings</span>
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-white hover:bg-sky-50 text-[#183830] text-xs font-semibold shadow-xl border border-white transition cursor-pointer"
+        >
+          <Fish className="w-4 h-4 text-[#183830]" />
+          <span>Change Fish Colour</span>
+        </button>
+      </div>
     </div>
   );
 }

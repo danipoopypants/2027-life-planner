@@ -48,9 +48,9 @@ export default function KoiColorCustomizer() {
   }
 
   return (
-    <div className="fixed bottom-4 left-16 z-30 flex flex-col items-start">
+    <div className="fixed bottom-4 left-16 right-4 md:right-auto z-30 flex flex-col items-start">
       {open && (
-        <div className="mb-3 w-[320px] sm:w-[360px] rounded-3xl bg-[#07262C]/90 backdrop-blur-2xl border border-cyan-100/30 p-4 shadow-2xl text-white space-y-3.5">
+        <div className="mb-3 w-full max-w-[340px] sm:w-[360px] rounded-3xl bg-[#07262C]/90 backdrop-blur-2xl border border-cyan-100/30 p-4 shadow-2xl text-white space-y-3.5">
           <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
             <div className="flex items-center gap-2">
               <Fish className="w-4 h-4 text-amber-200" />

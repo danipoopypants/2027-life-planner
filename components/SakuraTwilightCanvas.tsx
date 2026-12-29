@@ -556,32 +556,58 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
     // O = dark magenta-brown outline, L = pale blossom highlight, M = mid pink petal (customizable),
     // D = deep rose petal fold, Y = bright yellow stamen, R = orange-red stamen tip,
     // K = dark forest pad outline, G = emerald lily pad, H = lime pad highlight
+    // 64x48 hand-built lotus sprite: layered stepped petals, arched golden stamens and lily pad.
+    // . transparent; O petal outline; P petal base; L highlight; M/S/D pink folds;
+    // Y/R yellow-orange center; K/G/H/T layered lily-pad greens.
     const LOTUS_SPRITE = [
-      "...................OO...................",
-      ".............OO...OLLO...OO.............",
-      "............OLLO.OLLLLOOLLO.............",
-      ".......OO...OLLO.OLLYYLLOLLO...OO.......",
-      "......OLLO.OLLMOOYRYYYYRYOOMLO.OLLO.....",
-      ".....OLLMOOLLMMOYRYYMMYYRYOOMLLOOLLMO...",
-      "....OLLMOOLLMMMOYMMLMMLLMMYOOMMMLLOOLLMO",
-      "...OLLMOOLLMMMMOYMMLLLLMMMYOOMMMMLLOOLLM",
-      "..OLLMOOLLMMMMMOOMMLLLLMMMOOMMMMMLLOOLLM",
-      ".OLLMOOLLMMMMMMDOOMLLLLMOODMMMMMMLLOOLLM",
-      "OLLMOOLLMMMMMMMDDDOOMMOODDDMMMMMMMLLOOLL",
-      "OLLMOOLLMMMMMMMDDDDOOOODDDDMMMMMMMLLOOLL",
-      ".OLLMOOLLMMMMMMMDDDDDDDDDDMMMMMMMLLOOLLM",
-      "..OLLMOOLLMMMMMMMDDDDDDDDMMMMMMMLLOOLLMO",
-      "...OLLMOOLLMMMMMMMDDDDDDMMMMMMMLLOOLLMO.",
-      "....OLLMOOLLMMMMMMMDDDDMMMMMMMLLOOLLMO..",
-      ".KKKKOLLMOOLLMMMMMMMMMMMMMMMMLLOOLLMOKKK",
-      "KHHHHKOLLMOOLLMMMMMMMMMMMMMMLLOOLLMOKHHH",
-      "KGGGGHKOLLLOOLLMMMMMMMMMMMMLLOOLLLOOKHGG",
-      "KGGGGGGKOOOOOOLLMMMMMMMMMMLLOOOOOOOKGGGG",
-      "KGGGGGGGGKKKKKOOLLLLLLLLLLOOOKKKKKGGGGGG",
-      ".KGGGGGGGGGGGGKKKKKKKKKKKKGGGGGGGGGGGGK.",
-      "..KKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGKK..",
-      "....KKKKGGGGGGGGGGGGGGGGGGGGGGGGKKKK....",
-      "........KKKKKKKKKKKKKKKKKKKKKKKK........",
+      "............................OOOOOOOO............................",
+      "............................OPLLLLPO............................",
+      "............................OLLLLPLO............................",
+      "........................OOOOLLLLPLLLOOOO........................",
+      "........................OPPLLLLPLLLLPLLO........................",
+      "........................OMLLLLPLLLLPLLLO........................",
+      "........................OPLLLPLLLLPLLLLO........................",
+      ".................OOO.OOOPPLLPLLLLPLLLLPPOOOOOO..................",
+      "...............OOPPPOOPPPPLPLLLLPLLLLPLPPMOPPPOO................",
+      "..............OPPPPPPOPPPMPLLLLPLLLLPLLMPPOPPPPPO...............",
+      "..............OPPPPPPOMMPPLLLLPLLLLPLLLPPPOPPPPPO...............",
+      "..............OPPPPMMOPPPPLLLPLLLLPLLLLPPPOPPMMPO...............",
+      "..............OPMMPPPOPPPPPPPMMPPPPPPPPPPPOMPPPPO...............",
+      "..............OPPPPPPOPPPPMMPPPPPPPPPPPMMPOPPPPPO...............",
+      "........OOO..OPPPPPPPRRMYYPPPYYYYYYPMMPYYORRPPPPPO..OOO.........",
+      "......OOMPPOOPPPPPPPMRROYYPPPYYYYYYPPPPYYPRRPPMMPPOOPPPOO.......",
+      ".....OPPPPPOPPPPPMMPPRRPYYPPPYYYYYYPPPPYYPRRMPPPPPPOPPPPMO......",
+      ".....OPPPPPPOPMMPPPPPRRPYYPMMPYYYYYPPPPYYMRRPPPPPPOPPMMPPO......",
+      ".....OPPPPPMOPPPPPPPPPRRMYYPPPPPPPPPPMYYPRRPPPPPPPOMPPPPPO......",
+      ".OOOOPPPMMPPOPPPPPPPPMRRPYYOPPPPPPMMOOYYPRRPPPPMMPOPPPPPPPOOOO..",
+      ".OPPPMMPPPPPPOPPPPMMPPRRPPYYOPPMMPPOPYYPPRRPMMPPPOPPPPPPPMMPPO..",
+      ".OMMPPPPPPPPPOPMMPPPPPPRRPYY.OPPPPOOPYYPRRMPPPPPPOPPPPMMPPPPPO..",
+      ".OPPPPPPPPPPMMOPPPPPPRPPRROYY.OPPO..YYMRRPRPPPPPOPPMMPPPPPPPPO..",
+      ".OPPPPPPPMMPPPPOPPPPPPRORR...YYOO.YY.OPRRRPPPPPOMMPPPPPPPPPPPO..",
+      ".OPPPPMMPPPPPPPPOPPMMOORPRR...........RRROOPPMOPPPPPPPPPPPMMPO..",
+      ".OPMMPPPPPPPPPPPMOOOOPPPPPORR.OOOO..RRPPPPMOOOPPPPPPPPPMMPPPPO..",
+      "..OPPPPPPPPPPMMPPPPOPPPPPPMOOOPPPPOOOPPMMPPPOPPPPPPPMMPPPPPPO...",
+      "...OPPPPPPMMPPPPPPPOPPPMMPPPPPPPPPPPMMPPPPPPOPPPPMMPPPPPPPPO....",
+      "....OPPMMPPPPPPPPPOPMMPPPPPPPPPPPMMPPPPPPPPPOPMMPPPPPPPPPPO.....",
+      "....OMMMPPPPPMMPPMOPMMPPPPPMMPMMPPMMPPPPPMMMMOPPMMPPPPPMMMO.....",
+      "....OMMPPPPPMMMMPOPMMPPPPPMMMPPPPMMPPPPPMMPPPOPMMPPPPMMMPPO.....",
+      ".....OPPPPPMMPPPPOMMPPLPMMMPLPPPMMLPPMMMLPPPOPMMPPMMPMMPPO......",
+      ".....OPPMMMMPSPPPMOPPMMSMLPPSPPLMSMMPLMMPPPSOMMMMPPPMMPPPO......",
+      "......OSPMMPSPPPMMOMPPSMMPPSPPMMMPPPPMMPPPSOMMPSPPPMMPPPO.......",
+      "......KOMMPSPPPMMPPOPSMMPPSPMMMSPPPPMMPPPMOMMPSPPPMMPPMO........",
+      ".....KHHOPSPMMMMPPPOOMMPPMMPMMSPPPPMMPMMSPOOPSPPPMMMMPOKKK......",
+      "...KKGGGGOOOOMMPPOOKOMMMSPPMMSPPPPMMMPPSPOKKOOPPMMOOOOGGGGK.....",
+      "..KGGGGGGGGHHOOOOGGGKOPSPPMMSPPPMMMPPPSPOGGGGHOOOOGGGGGGGGGK....",
+      "..KGGGGGGHHGGGGGGGGGGGOPPMMSPMMPMMPPPSPOGGGHHGGGGGGGGGGGGGGGK...",
+      "..KGGGGHHGGGGGGGGGGGGGGOOMMMPPPMMPPPSPMOGHHGGGGGGGGGGGGGGGHHGK..",
+      "..KGGHHGGGGGGGGGGGGGGGHHGOPPPPMMPPPSMMOHHGGGGGGGGGGGGGGGHHGGGK..",
+      "..KHHGGGGGGGGGGGGGGGHHGGGGOPPMMPPMMPMOHGGGGGGGGGGGGGGGHHGGGGGK..",
+      "..KHHHHHHHHHHHHHHHHHHHHHHHHOOMMMPSPOOHHHHHHHHHHHHHHHHHHHHHHHHK..",
+      "..KGGGGGGGGGGGGGHHGGGGGGGGGGGOPPSPOGGGGGGGGGGGGGGGHHGGGGGGGGGK..",
+      "...KTTTTTTTTTTHHTTTTTTTTTTTTTTOSPOTTTTTTTTTTTTTTHHTTTTTTTTTTK...",
+      "....KKTTTTTTHHTTTTTTTTTTTTTTTHHOOTTTTTTTTTTTTTHHTTTTTTTTTTKK....",
+      "......KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK......",
+      "................................................................",
     ];
 
     function shadeHex(hex: string, factor: number): string {
@@ -596,10 +622,6 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
     function drawPixelLotus(l: LotusNode, t: number, dt: number) {
       if (backgroundOnly) return;
       const midColor = resolveLotusColor(l.i, t);
-      const lightColor = shadeHex(midColor, 1.22);
-      const deepColor = shadeHex(midColor, 0.72);
-      const outlineColor = shadeHex(midColor, 0.36);
-
       const dotEl = dotRefs.current[l.i];
       if (dotEl) {
         dotEl.style.backgroundColor = midColor;
@@ -629,18 +651,23 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
       ctx.fillRect(lx - 16, ly + 6, 32, 3);
 
       const palette: Record<string, string> = {
-        O: outlineColor,
-        L: lightColor,
+        // Fixed reference-art colors keep the default blossom faithful;
+        // the theme color still controls the mid-pink folds.
+        O: "#E94E70",
+        P: "#F9D8E2",
+        L: "#FFF0F3",
         M: midColor,
-        D: deepColor,
-        Y: "#FACC15",
-        R: "#EA580C",
-        K: "#0F3D22",
-        G: "#22C55E",
-        H: "#86EFAC",
+        S: shadeHex(midColor, 0.88),
+        D: shadeHex(midColor, 0.70),
+        Y: "#FFDC1A",
+        R: "#FF8500",
+        K: "#17472A",
+        G: "#39BD3D",
+        H: "#63D44A",
+        T: "#236D38",
       };
 
-      const spriteW = 40;
+      const spriteW = LOTUS_SPRITE[0]?.length ?? 64;
       const spriteH = LOTUS_SPRITE.length;
       const startX = lx - Math.floor(spriteW / 2);
       const startY = ly - spriteH + 8;

@@ -229,29 +229,183 @@ export default function GardenMeadowCanvas() {
       ctx.restore();
     }
 
-    function drawCabbageBed(bx: number, by: number, count: number, s: number) {
+    function drawGardenSign(sx: number, sy: number, label: string) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.fillStyle = "#5C3D28";
+      ctx.fillRect(-1.5, -6, 3, 18);
+      ctx.font = "600 9.5px sans-serif";
+      const tw = ctx.measureText(label).width;
+      const boxW = tw + 10;
+      ctx.fillStyle = "#FDF8E8";
+      ctx.strokeStyle = "#5C3D28";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-boxW * 0.5, -18, boxW, 13, 3.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#2F3E2E";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, 0, -11.5);
+      ctx.restore();
+    }
+
+    function drawVegPatch(
+      bx: number,
+      by: number,
+      type: "cabbages" | "carrots" | "tomatoes" | "beetroot" | "cucumbers" | "pumpkins",
+      label: string,
+      count: number,
+      s: number
+    ) {
       ctx.save();
       ctx.translate(bx, by);
       ctx.scale(s, s);
-      const bedW = count * 28 + 14;
-      ctx.fillStyle = "#8C6239";
+      const bedW = count * 26 + 14;
+      ctx.fillStyle = "#7D5430";
       ctx.beginPath();
-      ctx.roundRect(-bedW * 0.5, -10, bedW, 20, 10);
+      ctx.roundRect(-bedW * 0.5, -9, bedW, 18, 9);
       ctx.fill();
+      ctx.strokeStyle = "#5B3B1E";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
       for (let i = 0; i < count; i++) {
-        const cx = -bedW * 0.5 + 21 + i * 28;
-        ctx.fillStyle = "#8EB15C";
-        ctx.beginPath();
-        ctx.arc(cx, -2, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#F7F5E6";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(cx, -2, 6, 0.3, 2.7);
-        ctx.moveTo(cx - 2, -8);
-        ctx.quadraticCurveTo(cx + 3, -2, cx - 1, 5);
-        ctx.stroke();
+        const cx = -bedW * 0.5 + 20 + i * 26;
+        if (type === "cabbages") {
+          ctx.fillStyle = "#8EB15C";
+          ctx.beginPath();
+          ctx.arc(cx, -2, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#F7F5E6";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(cx, -2, 5, 0.3, 2.7);
+          ctx.stroke();
+        } else if (type === "carrots") {
+          ctx.strokeStyle = "#4A8B4C";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(cx, -4);
+          ctx.lineTo(cx - 4, -12);
+          ctx.moveTo(cx, -4);
+          ctx.lineTo(cx, -13);
+          ctx.moveTo(cx, -4);
+          ctx.lineTo(cx + 4, -12);
+          ctx.stroke();
+          ctx.fillStyle = "#F48438";
+          ctx.beginPath();
+          ctx.moveTo(cx - 3.5, -4);
+          ctx.lineTo(cx + 3.5, -4);
+          ctx.lineTo(cx, 5);
+          ctx.closePath();
+          ctx.fill();
+        } else if (type === "tomatoes") {
+          ctx.strokeStyle = "#5C3D28";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(cx, 2);
+          ctx.lineTo(cx, -17);
+          ctx.stroke();
+          ctx.fillStyle = "#568E52";
+          ctx.beginPath();
+          ctx.arc(cx - 3, -9, 4.5, 0, Math.PI * 2);
+          ctx.arc(cx + 3, -12, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#E63946";
+          ctx.beginPath();
+          ctx.arc(cx - 3.5, -8, 2.6, 0, Math.PI * 2);
+          ctx.arc(cx + 3.5, -11, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (type === "beetroot") {
+          ctx.strokeStyle = "#9E2A5B";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(cx, -4);
+          ctx.lineTo(cx - 4, -12);
+          ctx.moveTo(cx, -4);
+          ctx.lineTo(cx + 4, -12);
+          ctx.stroke();
+          ctx.fillStyle = "#8E2456";
+          ctx.beginPath();
+          ctx.arc(cx, -1, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (type === "cucumbers") {
+          ctx.fillStyle = "#629C58";
+          ctx.beginPath();
+          ctx.ellipse(cx, -4, 8, 4.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#2E6F40";
+          ctx.beginPath();
+          ctx.roundRect(cx - 5, -3, 10, 4.2, 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = "#E76F51";
+          ctx.beginPath();
+          ctx.ellipse(cx, -2, 7.5, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#B84A2E";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(cx, -2, 3.2, 6, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
+
+      drawGardenSign(bedW * 0.5 + 22, -2, label);
+      ctx.restore();
+    }
+
+    function drawFarmhouse(fx: number, fy: number, s: number) {
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.scale(s, s);
+      ctx.fillStyle = "#FDF8EC";
+      ctx.fillRect(-62, -36, 78, 50);
+      ctx.fillStyle = "#C85A48";
+      ctx.fillRect(16, -26, 48, 40);
+      ctx.fillStyle = "#E5DFD0";
+      ctx.fillRect(64, -38, 18, 52);
+      ctx.fillStyle = "#6D503B";
+      ctx.beginPath();
+      ctx.arc(73, -38, 9, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = "#4A3224";
+      ctx.beginPath();
+      ctx.moveTo(-68, -36);
+      ctx.lineTo(-23, -66);
+      ctx.lineTo(22, -36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(14, -26);
+      ctx.lineTo(40, -48);
+      ctx.lineTo(66, -26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#6D503B";
+      ctx.fillRect(-46, -62, 9, 18);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.beginPath();
+      ctx.arc(-41, -70, 5, 0, Math.PI * 2);
+      ctx.arc(-36, -77, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#2C3E32";
+      ctx.fillRect(-48, -22, 14, 14);
+      ctx.fillRect(-10, -22, 14, 14);
+      ctx.fillStyle = "#F4A261";
+      ctx.fillRect(-29, -8, 12, 22);
+      ctx.fillStyle = "#FDF8EC";
+      ctx.fillRect(28, -10, 22, 24);
+      ctx.strokeStyle = "#C85A48";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(28, -10);
+      ctx.lineTo(50, 14);
+      ctx.moveTo(50, -10);
+      ctx.lineTo(28, 14);
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -386,22 +540,36 @@ export default function GardenMeadowCanvas() {
       drawGreenhouse(width * 0.84, height * 0.26, 0.72);
       drawCottage(width * 0.50, height * 0.43, 0.88);
       drawLittleHen(width * 0.36, height * 0.56);
-      drawCabbageBed(width * 0.24, height * 0.68, 4, 0.92);
-      drawCabbageBed(width * 0.26, height * 0.75, 3, 0.92);
+      drawVegPatch(width * 0.19, height * 0.65, "cabbages", "Cabbages", 3, 0.85);
+      drawVegPatch(width * 0.21, height * 0.71, "carrots", "Carrots", 3, 0.85);
+
+      drawFarmhouse(width * 0.47, height * 0.84, 0.84);
+      drawVegPatch(width * 0.23, height * 0.87, "tomatoes", "Tomatoes", 3, 0.86);
+      drawVegPatch(width * 0.25, height * 0.93, "beetroot", "Beetroot", 3, 0.86);
+      drawVegPatch(width * 0.71, height * 0.85, "cucumbers", "Cucumbers", 3, 0.86);
+      drawVegPatch(width * 0.73, height * 0.91, "pumpkins", "Pumpkins", 3, 0.86);
 
       drawFolkTree(width * 0.10, height * 0.48, 30, "#5E8B63", "vein");
       drawFolkTree(width * 0.20, height * 0.46, 25, "#2A6F68", "dots");
       drawFruitTree(width * 0.68, height * 0.47, 27);
       drawFolkTree(width * 0.88, height * 0.45, 26, "#2A6F68", "dots");
-      drawFolkTree(width * 0.86, height * 0.76, 34, "#2A6F68", "dots");
-      drawFruitTree(width * 0.72, height * 0.81, 31);
-      drawFolkTree(width * 0.13, height * 0.83, 32, "#8EB15C", "vein");
+      drawFolkTree(width * 0.90, height * 0.74, 32, "#2A6F68", "dots");
+      drawFruitTree(width * 0.78, height * 0.76, 28);
+      drawFolkTree(width * 0.10, height * 0.80, 30, "#8EB15C", "vein");
+
       if (sceneW > width + 80) {
-        drawCottage(width + (sceneW - width) * 0.52, height * 0.25, 0.58);
-        drawFolkTree(width + (sceneW - width) * 0.25, height * 0.52, 32, "#5E8B63", "vein");
-        drawFruitTree(width + (sceneW - width) * 0.72, height * 0.49, 29);
-        drawFolkTree(width + (sceneW - width) * 0.45, height * 0.78, 35, "#2A6F68", "dots");
-        drawFolkTree(width + (sceneW - width) * 0.82, height * 0.81, 31, "#8EB15C", "vein");
+        const rw = sceneW - width;
+        drawCottage(width + rw * 0.28, height * 0.23, 0.56);
+        drawCottage(width + rw * 0.74, height * 0.25, 0.50);
+        drawCottage(width + rw * 0.52, height * 0.46, 0.84);
+        drawGreenhouse(width + rw * 0.84, height * 0.48, 0.68);
+        drawLittleHen(width + rw * 0.38, height * 0.55);
+        drawVegPatch(width + rw * 0.48, height * 0.76, "carrots", "Carrots", 3, 0.86);
+        drawVegPatch(width + rw * 0.50, height * 0.83, "tomatoes", "Tomatoes", 3, 0.86);
+        drawFolkTree(width + rw * 0.18, height * 0.52, 31, "#5E8B63", "vein");
+        drawFruitTree(width + rw * 0.68, height * 0.50, 28);
+        drawFolkTree(width + rw * 0.24, height * 0.80, 34, "#2A6F68", "dots");
+        drawFolkTree(width + rw * 0.82, height * 0.81, 31, "#8EB15C", "vein");
       }
     }
     function resolveFlowerColor(idx: number, t: number): string {

@@ -625,7 +625,7 @@ type LotusNode = {
   rx: number;
   ry: number;
   phase: number;
-  glow: number;
+  bloom: number;
   hovered: boolean;
 };
 
@@ -743,7 +743,7 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
       rx: savedSpots[i]?.rx ?? WATER_LOTUS_SPOTS[i].rx,
       ry: savedSpots[i]?.ry ?? WATER_LOTUS_SPOTS[i].ry,
       phase: i * 1.1,
-      glow: 0,
+      bloom: 0,
       hovered: false,
     }));
 
@@ -830,7 +830,7 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
           hoveredRef.current === l.i ||
           selectedRef.current === l.i ||
           (moveModeRef.current && (moveHoverIdxRef.current === l.i || draggingIdxRef.current === l.i));
-        l.glow += ((l.hovered ? 1 : 0) - l.glow) * Math.min(1, dt * 7);
+        l.bloom += ((l.hovered ? 1 : 0) - l.bloom) * Math.min(1, dt * 6);
 
         const cfg = themeRef.current;
         const isDefault = cfg.mode === "default";
@@ -847,8 +847,8 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
         const lx = Math.round(screenLx * scaleX);
         const ly = Math.round(screenLy * scaleY);
 
-        if (l.glow > 0.05) {
-          glow(ctx, lx, ly - 6, 22, "251,207,232", 0.34 * l.glow);
+        if (l.bloom > 0.04) {
+          glow(ctx, lx, ly - 8, Math.round(24 + l.bloom * 8), "255,215,235", 0.38 * l.bloom);
         }
 
         const palette: Record<string, string> = {
@@ -877,8 +877,9 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
           }
         }
 
-        const drawW = Math.round(spriteW * 0.62);
-        const drawH = Math.round(spriteH * 0.62);
+        // Petals open outward & upward as `l.bloom` increases on hover/click
+        const drawW = Math.round(spriteW * (0.56 + l.bloom * 0.16));
+        const drawH = Math.round(spriteH * (0.54 + l.bloom * 0.14));
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(spCanvas, lx - Math.floor(drawW / 2), ly - drawH + 6, drawW, drawH);
 
@@ -886,7 +887,7 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
         if (el) {
           const clampedLeft = Math.min(width - 66, Math.max(66, screenLx));
           el.style.left = `${clampedLeft}px`;
-          el.style.top = `${Math.max(76, screenLy - 38)}px`;
+          el.style.top = `${Math.max(76, screenLy - 38 - Math.round(l.bloom * 6))}px`;
           el.style.transform = "translate(-50%, -100%)";
           el.style.opacity = l.hovered ? "1" : "0.95";
           el.style.display = "block";

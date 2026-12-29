@@ -469,7 +469,7 @@ function createSakuraScene() {
     }
   }
 
-  function render(ctx: Ctx, t: number, dt: number) {
+  function render(ctx: Ctx, t: number, dt: number, onWater?: () => void) {
     lc.clearRect(0, 0, W, WATER_Y);
     lc.drawImage(back, 0, 0);
 
@@ -567,6 +567,8 @@ function createSakuraScene() {
     }
     ctx.restore();
 
+    onWater?.();
+
     petals.forEach((p, i) => {
       if (p.rest > 0) {
         p.rest -= dt;
@@ -599,6 +601,510 @@ function createSakuraScene() {
   return { resize, render };
 }
 
+const LOTUS_FRAMES: string[][] = [
+  [
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    ".............................4..............................",
+    "............................441.............................",
+    "............................451.............................",
+    "..........................4455414...........................",
+    ".........................414545141..........................",
+    "........................45444513151.........................",
+    "........................44445551311.........................",
+    ".......................4444555541311........................",
+    "......................444444444331114.......................",
+    "......................414444444433141.......................",
+    "..................llll444444444433311lllll..................",
+    ".............lllllGGG45444444444333141lllllllll.............",
+    "..........lllGGGGGGGG44133333333222131llllllllllll..........",
+    "........llGGGvvGGGGGG44133333333222131lllllllvvlllll........",
+    "......llGGGGGGGGvvGGG44133333333222131llllvvllllllllll......",
+    "....llGGGGGGGGGGGGGvG44131133333442131GGvlllllllllllllll....",
+    "...lgggggGGGGGGGGGGGG11113313331444444vGGGGllllllllllllll...",
+    "..lggggvvvvvvGGGGGGGG45443221213344451GGGGGGGGGvvvvvvlllll..",
+    ".kgggggggggggggGGGvvv44443322133334441GvvvGGGGGGGGlldGllllk.",
+    ".kggggggggggggggggGGG44443331123334431GGGGGGGGGGGGGGklllllk.",
+    ".kggggggggggggggggvvgG443332122233331GGGvvGGGGGGGGGGGGGGllk.",
+    ".kgggggvdGvvvggggggggg433332212232221Gkkkkkkkkkkkkkkkkkkkkk.",
+    ".kvvggggkgggggggggggggg1332221221221Gk......................",
+    "..kggggggggggggggggvgggg11111g11111GGGkkkk..................",
+    "...kggggggggggggvvggggggggvggggggvGGGGGGGGkkkk..............",
+    "....kkgggggggvvggggggggggvggggggggvggGGGGGGGGvkkkk..........",
+    "......kkggvvvgggggggggggvvggggggggvvggggGGGGGdGvvvkkkk......",
+    "........kkgggggdGgggggggvggggggggggvgggggggGGkGGGGkk........",
+    "..........kkkggkgggggggvvggggggggggvvggggggggggkkk..........",
+    ".............kkkkkggggvvdGggggggggggvvggggkkkkk.............",
+    "..................kkkkkkkkkkkkkkkkkkkkkkkk..................",
+    "............................................................",
+  ],
+  [
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    ".............................4..............................",
+    "............................441.............................",
+    "...........................44511............................",
+    ".........................114554144..........................",
+    "........................45455554151.........................",
+    "........................45444413151.........................",
+    ".......................4544455413141........................",
+    "......................444445555413111.......................",
+    "......................444444444331111.......................",
+    ".....................41144444444331441......................",
+    "..................lll45444444444333151llll..................",
+    ".............lllllGGG45444444444333151lllllllll.............",
+    "..........lllGGGGGGGG44133333333222131llllllllllll..........",
+    "........llGGGvvGGGGG4441333333332221311llllllvvlllll........",
+    "......llGGGGGGGGvvGG4441333333332221331lllvvllllllllll......",
+    "....llGGGGGGGGGGGGGv4441333333332221311Gvlllllllllllllll....",
+    "...lgggggGGGGGGGGGGGG13111113331144421vGGGGllllllllllllll...",
+    "..lggggvvvvvvGGGGGGGG41433221313344441GGGGGGGGGvvvvvvlllll..",
+    ".kgggggggggggggGGGvvv44443222133334441GvvvGGGGGGGGlldGllllk.",
+    ".kggggggggggggggggGGG44443331123334441GGGGGGGGGGGGGGklllllk.",
+    ".kggggggggggggggggvvg44433331223333431GGvvGGGGGGGGGGGGGGllk.",
+    ".kgggggvdGvvvggggggggg433332212233221Gkkkkkkkkkkkkkkkkkkkkk.",
+    ".kvvggggkggggggggggggg433322212212221k......................",
+    "..kggggggggggggggggvggg111111g111111GGkkkk..................",
+    "...kggggggggggggvvggggggggvggggggvGGGGGGGGkkkk..............",
+    "....kkgggggggvvggggggggggvggggggggvggGGGGGGGGvkkkk..........",
+    "......kkggvvvgggggggggggvvggggggggvvggggGGGGGdGvvvkkkk......",
+    "........kkgggggdGgggggggvggggggggggvgggggggGGkGGGGkk........",
+    "..........kkkggkgggggggvvggggggggggvvggggggggggkkk..........",
+    ".............kkkkkggggvvdGggggggggggvvggggkkkkk.............",
+    "..................kkkkkkkkkkkkkkkkkkkkkkkk..................",
+    "............................................................",
+  ],
+  [
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    ".............................4..............................",
+    "............................441.............................",
+    "...........................44431............................",
+    ".........................1.44511.4..........................",
+    "........................41445541141.........................",
+    "........................45455554151.........................",
+    ".......................4544444433151........................",
+    ".......................4444445113141........................",
+    ".....................44444455554131311......................",
+    ".....................44444444443311311......................",
+    ".....................41144444444331441......................",
+    "..................lll45444444444333151llll..................",
+    ".............lllllGGG44444444444333141lllllllll.............",
+    "..........lllGGGGGGG4441333333332221431lllllllllll..........",
+    "........llGGGvvGGG41444133333333222143141llllvvlllll........",
+    "......llGGGGGGGGvvG444413333333322213311llvvllllllllll......",
+    "....llGGGGGGGGGGGGG444413333333322213311vlllllllllllllll....",
+    "...lgggggGGGGGGGGGGG4331111333331441221GGGGllllllllllllll...",
+    "..lggggvvvvvvGGGGGGG4111332113113444441GGGGGGGGvvvvvvlllll..",
+    ".kgggggggggggggGGGvvv45442221213334451GvvvGGGGGGGGlldGllllk.",
+    ".kggggggggggggggggGGG44443321123334441GGGGGGGGGGGGGGklllllk.",
+    ".kggggggggggggggggvvg44433321122333431GGvvGGGGGGGGGGGGGGllk.",
+    ".kgggggvdGvvvgggggggg44433322122333331kkkkkkkkkkkkkkkkkkkkk.",
+    ".kvvggggkggggggggggggg433322212222221k......................",
+    "..kggggggggggggggggvgg1133221g1112211Gkkkk..................",
+    "...kggggggggggggvvgggggg1111ggg1111GGGGGGGkkkk..............",
+    "....kkgggggggvvggggggggggvggggggggvggGGGGGGGGvkkkk..........",
+    "......kkggvvvgggggggggggvvggggggggvvggggGGGGGdGvvvkkkk......",
+    "........kkgggggdGgggggggvggggggggggvgggggggGGkGGGGkk........",
+    "..........kkkggkgggggggvvggggggggggvvggggggggggkkk..........",
+    ".............kkkkkggggvvdGggggggggggvvggggkkkkk.............",
+    "..................kkkkkkkkkkkkkkkkkkkkkkkk..................",
+    "............................................................",
+  ],
+  [
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    ".............................4..............................",
+    "............................441.............................",
+    "............................441.............................",
+    "........................4..44411..1.........................",
+    "........................11434512144.........................",
+    ".......................4514455511451........................",
+    ".......................4554555541551........................",
+    ".......................4544444433151........................",
+    "....................1.444444451333131.4.....................",
+    "....................4144444455513313141.....................",
+    "....................4444444555541313141.....................",
+    "....................4111144444433114441.....................",
+    "..................ll4554444444443315551lll..................",
+    ".............lllllGG4544444444443331451llllllll.............",
+    "..........lllGGGGGGG4441444444443331431lllllllllll..........",
+    "........llGGGvvGG1114441333333332221431444lllvvlllll........",
+    "......llGGGGGGGGv4554441333333332221431551vvllllllllll......",
+    "....llGGGGGGGGGGGG45444133333333222133151lllllllllllllll....",
+    "...lgggggGGGGGGGGG45433111333333244122141GGllllllllllllll...",
+    "..lggggvvvvvvGGGGGG413113211333113444211GGGGGGGvvvvvvlllll..",
+    ".kgggggggggggggGGGv441433222121333445411vvGGGGGGGGlldGllllk.",
+    ".kggggggggggggggggGG4544432211233344451GGGGGGGGGGGGGklllllk.",
+    ".kggggggggggggggggvvg44433321122333441GGvvGGGGGGGGGGGGGGllk.",
+    ".kgggggvdGvvvgggggggg44433322122333431kkkkkkkkkkkkkkkkkkkkk.",
+    ".kvvggggkgggggggggggg44333322122332231......................",
+    "..kggggggggggggggggvgg4333221g1112221Gkkkk..................",
+    "...kggggggggggggvvggggg111111g111111GGGGGGkkkk..............",
+    "....kkgggggggvvggggggggggvggggggggvggGGGGGGGGvkkkk..........",
+    "......kkggvvvgggggggggggvvggggggggvvggggGGGGGdGvvvkkkk......",
+    "........kkgggggdGgggggggvggggggggggvgggggggGGkGGGGkk........",
+    "..........kkkggkgggggggvvggggggggggvvggggggggggkkk..........",
+    ".............kkkkkggggvvdGggggggggggvvggggkkkkk.............",
+    "..................kkkkkkkkkkkkkkkkkkkkkkkk..................",
+    "............................................................",
+  ],
+  [
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    ".............................4..............................",
+    "............................441.............................",
+    "............................441.............................",
+    "...........................44431............................",
+    ".......................411.44411.441........................",
+    ".......................4134455411441........................",
+    ".......................4513455512451........................",
+    "......................455444444315541.......................",
+    "......................455444444331541.......................",
+    "...................11.444444441433131.44....................",
+    "...................444444444554133133141....................",
+    "...................444444445555413133141....................",
+    "...................441111444444331144411....................",
+    "..................l445534444444433145511ll..................",
+    ".............lllllG445444444444433314511lllllll.............",
+    "..........lllGGGGGG444444444444433314431llllllllll..........",
+    "........llGGGvvG111444413333333322214431444llvvlllll........",
+    "......llGGGGGGG45554444133333333222143315551llllllllll......",
+    "....llGGGGGGGGGG455444413333333322214331551lllllllllllll....",
+    "...lgggggGGGGGGGG4554331333333332221221541Gllllllllllllll...",
+    "..lggggvvvvvvGGGG4551331111133311144221441GGGGGvvvvvvlllll..",
+    ".kgggggggggggggGGG45411332221213334444341vGGGGGGGGlldGllllk.",
+    ".kggggggggggggggggG415443322112333344541GGGGGGGGGGGGklllllk.",
+    ".kggggggggggggggggvv4544333211223334451GvvGGGGGGGGGGGGGGllk.",
+    ".kgggggvdGvvvgggggggg44433322122333441kkkkkkkkkkkkkkkkkkkkk.",
+    ".kvvggggkgggggggggggg44433322122333331......................",
+    "..kggggggggggggggggvg44333221g11122231kkkk..................",
+    "...kggggggggggggvvgggg4113111g1112111GGGGGkkkk..............",
+    "....kkgggggggvvgggggggggg1ggggggg1vggGGGGGGGGvkkkk..........",
+    "......kkggvvvgggggggggggvvggggggggvvggggGGGGGdGvvvkkkk......",
+    "........kkgggggdGgggggggvggggggggggvgggggggGGkGGGGkk........",
+    "..........kkkggkgggggggvvggggggggggvvggggggggggkkk..........",
+    ".............kkkkkggggvvdGggggggggggvvggggkkkkk.............",
+    "..................kkkkkkkkkkkkkkkkkkkkkkkk..................",
+    "............................................................",
+  ],
+  [
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................441.............................",
+    "............................441.............................",
+    "...........................44431............................",
+    ".......................11..44441..44........................",
+    "......................443143451214441.......................",
+    "......................411344554114441.......................",
+    "......................455145555414551.......................",
+    "......................455444444315551.......................",
+    ".....................44544444443314511......................",
+    "..................41144444444444331431441...................",
+    "..................44444444444511331431441...................",
+    "..................44344444455554131431341...................",
+    "..................44111134444443312144411...................",
+    "..................44554144444444331455511l..................",
+    ".............lllll44544444444444333144511llllll.............",
+    "..........lllGGGGG44444444444444333144311lllllllll..........",
+    "........llGGGvv11114444133333333222144314444lvvlllll........",
+    "......llGGGGGG4555544441333333332221443155551lllllllll......",
+    "....llGGGGGGGG4555544441333333332221433155551lllllllllll....",
+    "...lgggggGGGGGG45554433133333333222122315541lllllllllllll...",
+    "..lggggvvvvvvGGG455513311113333311442215441GGGGvvvvvvlllll..",
+    ".kgggggggggggggGG4551313222122213334421441GGGGGGGGlldGllllk.",
+    ".kgggggggggggggggg41113322211212333444411GGGGGGGGGGGklllllk.",
+    ".kggggggggggggggggvv1544333111223334454GvvGGGGGGGGGGGGGGllk.",
+    ".kgggggvdGvvvggggggg4444333221223334441kkkkkkkkkkkkkkkkkkkk.",
+    ".kvvggggkgggggggggggg44433322122333441......................",
+    "..kggggggggggggggggvg44333221g11122231kkkk..................",
+    "...kggggggggggggvvgggg4333211g1112221GGGGGkkkk..............",
+    "....kkgggggggvvgggggggg1111ggggg1111gGGGGGGGGvkkkk..........",
+    "......kkggvvvgggggggggggvvggggggggvvggggGGGGGdGvvvkkkk......",
+    "........kkgggggdGgggggggvggggggggggvgggggggGGkGGGGkk........",
+    "..........kkkggkgggggggvvggggggggggvvggggggggggkkk..........",
+    ".............kkkkkggggvvdGggggggggggvvggggkkkkk.............",
+    "..................kkkkkkkkkkkkkkkkkkkkkkkk..................",
+    "............................................................",
+  ],
+  [
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    ".............................4..............................",
+    "............................441.............................",
+    "...........................44431............................",
+    "......................41...44441...41.......................",
+    "......................441.4334321.441.......................",
+    "......................443143451214441.......................",
+    ".....................44114345541214411......................",
+    ".....................44541455554145511......................",
+    ".....................45554444443315541......................",
+    ".................11..45444444443314441..44..................",
+    ".................4411444444444443314314441..................",
+    ".................4444444444445143314331441..................",
+    ".................4434444444455513331331341..................",
+    ".................4311111344444431121444421..................",
+    ".................4345431444444443314455121..................",
+    ".............llll4345444444444443331445121lllll.............",
+    "..........lllGGGGG14444444444444333144414lllllllll..........",
+    "........llGGGv1111444441333333332221444154444vvlllll........",
+    "......llGGGG11554444444133333333222144331555544lllllll......",
+    "....llGGGGGGG455554444413333333322214333155551llllllllll....",
+    "...lgggggGGGG455555443313333333322213231555551lllllllllll...",
+    "..lggggvvvvvvG4555513331113333332114222155441GGvvvvvvlllll..",
+    ".kggggggggggggg45554131322112221133442134441GGGGGGlldGllllk.",
+    ".kgggggggggggggg445411332221121233344413411GGGGGGGGGklllllk.",
+    ".kgggggggggggggggg11144433311122333444411vGGGGGGGGGGGGGGllk.",
+    ".kgggggvdGvvvgggggg454443332212233344451kkkkkkkkkkkkkkkkkkk.",
+    ".kvvggggkggggggggggg4444333221223334441.....................",
+    "..kggggggggggggggggvg44333321g12333231kkkk..................",
+    "...kggggggggggggvvggg44333221g11122231GGGGkkkk..............",
+    "....kkgggggggvvggggggg411111ggg111111GGGGGGGGvkkkk..........",
+    "......kkggvvvgggggggggggvvggggggggvvggggGGGGGdGvvvkkkk......",
+    "........kkgggggdGgggggggvggggggggggvgggggggGGkGGGGkk........",
+    "..........kkkggkgggggggvvggggggggggvvggggggggggkkk..........",
+    ".............kkkkkggggvvdGggggggggggvvggggkkkkk.............",
+    "..................kkkkkkkkkkkkkkkkkkkkkkkk..................",
+    "............................................................",
+  ],
+  [
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    ".............................4..............................",
+    "............................441.............................",
+    "...........................44431............................",
+    ".....................41....44431....41......................",
+    ".....................441..4333321..441......................",
+    ".....................4441.4344121.4441......................",
+    ".....................44124334512213411......................",
+    ".....................44514345551214511......................",
+    "....................4455414555541455511.....................",
+    "....................4455544444433155511.....................",
+    "................111.4444444444443314411.444.................",
+    "................443144444444444433144314441.................",
+    "................443344444444441433313313341.................",
+    "................433344444444554133313313331.................",
+    "................434111113345555412214444121.................",
+    "................434554311444444331444555121.................",
+    ".............lll434554434444444433144455121llll.............",
+    "..........lllGGGG1454444444444443331444414llllllll..........",
+    "........llGGG111144444413333333322214443154444vlllll........",
+    "......llGGG1154444444441333333332221444315555544llllll......",
+    "....llGGGGG4555555444431333333332221343315555551llllllll....",
+    "...lgggggGGG45555544433133333333222132331555551llllllllll...",
+    "..lggggvvvvvv455554133313333333322212221455441Gvvvvvvlllll..",
+    ".kgggggggggggg4555413311111222221111422134441GGGGGlldGllllk.",
+    ".kggggggggggggg45544113322211211333444133441GGGGGGGGklllllk.",
+    ".kgggggggggggggg411113343221112233344441111GGGGGGGGGGGGGllk.",
+    ".kgggggvdGvvvgggggg154443332212233344454kkkkkkkkkkkkkkkkkkk.",
+    ".kvvggggkgggggggggg454433332212233334451....................",
+    "..kggggggggggggggggv444333321g123333431kkk..................",
+    "...kggggggggggggvvggg44333221g11122231GGGGkkkk..............",
+    "....kkgggggggvvgggggg4433311ggg1122211GGGGGGGvkkkk..........",
+    "......kkggvvvgggggggggg111ggggggg111ggggGGGGGdGvvvkkkk......",
+    "........kkgggggdGgggggggvggggggggggvgggggggGGkGGGGkk........",
+    "..........kkkggkgggggggvvggggggggggvvggggggggggkkk..........",
+    ".............kkkkkggggvvdGggggggggggvvggggkkkkk.............",
+    "..................kkkkkkkkkkkkkkkkkkkkkkkk..................",
+    "............................................................",
+  ],
+  [
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    ".............................4..............................",
+    "............................441.............................",
+    "............................441.............................",
+    ".....................1.....44431.....4......................",
+    ".....................41...4444431...41......................",
+    "....................44411.4333321.44441.....................",
+    "....................4443343344122144441.....................",
+    "....................4411243455412134411.....................",
+    "....................4454133455512245511.....................",
+    "....................4455414555541455511.....................",
+    "....................4554444444433144541.....................",
+    "..............4111114444444444443314431444441...............",
+    "...............44422444444444444331443133441................",
+    "...............44334444444444444333143313341................",
+    "...............43334444144444511333143313321................",
+    "...............43311114133455554122134444321................",
+    "...............43345441114444443314445551221................",
+    ".............lll434544334444444433144445121llll.............",
+    "..........lllGGG434444444444444433314444121lllllll..........",
+    "........llGGG111114444414444444433314443144444vlllll........",
+    "......llGG111444444444413333333322214443155555444lllll......",
+    "....llGGG45555555544443133333333222134331555555551llllll....",
+    "...lgggggG455555554443313333333322213333155555551llllllll...",
+    "..lggggvvvv4555555443331333333332221322315555441vvvvvlllll..",
+    ".kgggggggggg45555441331111122222111142214444441GGGlldGllllk.",
+    ".kggggggggggg455544411322211121123334413334441GGGGGGklllllk.",
+    ".kgggggggggggg4414441332221112122333444333111GGGGGGGGGGGllk.",
+    ".kgggggvdGvvvgggg1114443332212122333445411kkkkkkkkkkkkkkkkk.",
+    ".kvvggggkgggggggggg154433332212233334454....................",
+    "..kgggggggggggggggg454433332212233334451kk..................",
+    "...kggggggggggggvvgg4443333221112222331GGGkkkk..............",
+    "....kkgggggggvvgggggg44333311g11222231GGGGGGGvkkkk..........",
+    "......kkggvvvggggggggg41111ggggg11111gggGGGGGdGvvvkkkk......",
+    "........kkgggggdGgggggggvggggggggggvgggggggGGkGGGGkk........",
+    "..........kkkggkgggggggvvggggggggggvvggggggggggkkk..........",
+    ".............kkkkkggggvvdGggggggggggvvggggkkkkk.............",
+    "..................kkkkkkkkkkkkkkkkkkkkkkkk..................",
+    "............................................................",
+  ],
+  [
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    ".............................4..............................",
+    "............................441.............................",
+    "............................441.............................",
+    "....................4......44431......4.....................",
+    "....................41.....44441.....41.....................",
+    "....................4411..4333321..4441.....................",
+    "....................4443143334322144441.....................",
+    "...................444322433451221333131....................",
+    "...................434114334554122144121....................",
+    "...................445541145555414455511....................",
+    "...................445554444444331555411....................",
+    ".............111...445444444444331444411...444..............",
+    ".............444111144444444444433144314444441..............",
+    "..............4442244444444444443331433133441...............",
+    "..............4433344444444444443331433133341...............",
+    "..............4333344441444445143331433133321...............",
+    "..............4331111141334455511221444444221...............",
+    "...............43455431114444443314444555121................",
+    ".............ll43455443344444444331444455121lll.............",
+    "..........lllGG43454444444444444333144444121llllll..........",
+    "........llGG11111444444444444444333144443144444lllll........",
+    "......llG11144444444444133333333222144433155555444llll......",
+    "....llG415555555544444313333333322213443315555555544llll....",
+    "...lgggg4555555554444331333333332221333331555555551llllll...",
+    "..lggggvv45555555444333133333333222132231455555451vvvlllll..",
+    ".kgggggggg445555541333311122222211112222145544411GlldGllllk.",
+    ".kgggggggggg45554441311222112221133344213334441GGGGGklllllk.",
+    ".kggggggggggg445444413322211121223334443333411GGGGGGGGGGllk.",
+    ".kgggggvdGvvvgg11111134333221212233344411111kkkkkkkkkkkkkkk.",
+    ".kvvggggkgggggggggg144433322212223334444....................",
+    "..kggggggggggggggg45444333222122233344454k..................",
+    "...kggggggggggggvvg454433332211123334441GGkkkk..............",
+    "....kkgggggggvvggggg444333321g112222331GGGGGGvkkkk..........",
+    "......kkggvvvgggggggg4433111ggg1112211ggGGGGGdGvvvkkkk......",
+    "........kkgggggdGgggggg11ggggggggg11gggggggGGkGGGGkk........",
+    "..........kkkggkgggggggvvggggggggggvvggggggggggkkk..........",
+    ".............kkkkkggggvvdGggggggggggvvggggkkkkk.............",
+    "..................kkkkkkkkkkkkkkkkkkkkkkkk..................",
+    "............................................................",
+  ],
+];
+
+const PAD_COLORS: Record<string, string> = {
+  k: "#0F2A33", g: "#1D4647", G: "#2C6158", l: "#4A8573", v: "#397264", d: "#BFE6E4",
+  S: "#FFD58A", T: "#E8925A",
+};
+const PETAL_PINKS = ["#8C3F74", "#C4639A", "#EC8DB6", "#F5A4C3", "#FFE3EC"];
+
+function mix(a: string, b: string, k: number) {
+  const n = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return "#" + [0, 1, 2].map((i) => Math.round(n(a, i) + (n(b, i) - n(a, i)) * k).toString(16).padStart(2, "0")).join("");
+}
+
+function makeLotus(frame: number, color: string | null) {
+  const petals = color && /^#[0-9a-f]{6}$/i.test(color)
+    ? [mix(color, "#24103A", 0.55), mix(color, "#3A1A52", 0.28), color, mix(color, "#FFFFFF", 0.3), mix(color, "#FFFFFF", 0.75)]
+    : PETAL_PINKS;
+  const [img, c] = makeCanvas(60, 42);
+  LOTUS_FRAMES[frame].forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      const col = petals[Number(ch) - 1] ?? PAD_COLORS[ch];
+      if (col) box(c, col, x, y);
+    }
+  });
+  return img;
+}
+
+function drawLotus(c: Ctx, img: HTMLCanvasElement, x: number, y: number, size: number, lit: number, t: number) {
+  const w = Math.round(60 * size);
+  const h = Math.round(42 * size);
+  const left = Math.round(x - w / 2);
+  const top = Math.round(y - 30 * size);
+  c.imageSmoothingEnabled = false;
+  c.save();
+  c.globalAlpha = 0.2;
+  c.translate(left + Math.round(Math.sin(t * 2 + x)), top + h * 1.72);
+  c.scale(1, -0.65);
+  c.drawImage(img, 0, 0, w, h);
+  c.restore();
+  blob(c, "rgba(4,7,24,0.5)", x, y + 4 * size, 31 * size, 9 * size);
+  const ring = 33 * size + Math.sin(t * 1.4 + x) * 2;
+  box(c, "rgba(190,180,240,0.35)", x - ring - 3, y + 6, 7, 1);
+  box(c, "rgba(190,180,240,0.35)", x + ring - 3, y + 6, 7, 1);
+  glow(c, x, y - 12 * size, 34 * size, "255,175,215", 0.16 + lit * 0.3);
+  c.drawImage(img, left, top - Math.round(lit * 2), w, h);
+}
+
+const BLOOM_SECONDS = 2.4;
+
+function bloomFrame(age: number, i: number) {
+  const u = Math.min(1, Math.max(0, (age - 0.3 - i * 0.18) / BLOOM_SECONDS));
+  return Math.round(u * u * (3 - 2 * u) * (LOTUS_FRAMES.length - 1));
+}
+
+const LOTUS_SPOTS = [
+  { rx: 0.09, ry: 0.73 }, { rx: 0.22, ry: 0.825 }, { rx: 0.35, ry: 0.745 }, { rx: 0.5, ry: 0.83 },
+  { rx: 0.65, ry: 0.745 }, { rx: 0.78, ry: 0.825 }, { rx: 0.91, ry: 0.73 },
+];
+const PHONE_SPOTS = [
+  { rx: 0.2, ry: 0.68 }, { rx: 0.5, ry: 0.69 }, { rx: 0.8, ry: 0.68 }, { rx: 0.33, ry: 0.76 },
+  { rx: 0.67, ry: 0.76 }, { rx: 0.25, ry: 0.845 }, { rx: 0.75, ry: 0.845 },
+];
 const ROUTES = [
   { name: "Goals", href: "/goals" },
   { name: "Study Hub", href: "/study" },
@@ -609,110 +1115,20 @@ const ROUTES = [
   { name: "Journal", href: "/journal" },
 ];
 
-const WATER_LOTUS_SPOTS = [
-  { rx: 0.20, ry: 0.68 },
-  { rx: 0.78, ry: 0.67 },
-  { rx: 0.48, ry: 0.72 },
-  { rx: 0.18, ry: 0.81 },
-  { rx: 0.80, ry: 0.80 },
-  { rx: 0.35, ry: 0.87 },
-  { rx: 0.66, ry: 0.86 },
-];
-
-type LotusNode = {
-  i: number;
-  route: (typeof ROUTES)[number];
-  rx: number;
-  ry: number;
-  phase: number;
-  bloom: number;
-  hovered: boolean;
-};
-
-const LOTUS_SPRITE = [
-  "............................OOOOOOOO............................",
-  "............................OPLLLLPO............................",
-  "............................OLLLLPLO............................",
-  "........................OOOOLLLLPLLLOOOO........................",
-  "........................OPPLLLLPLLLLPLLO........................",
-  "........................OMLLLLPLLLLPLLLO........................",
-  "........................OPLLLPLLLLPLLLLO........................",
-  ".................OOO.OOOPPLLPLLLLPLLLLPPOOOOOO..................",
-  "...............OOPPPOOPPPPLPLLLLPLLLLPLPPMOPPPOO................",
-  "..............OPPPPPPOPPPMPLLLLPLLLLPLLMPPOPPPPPO...............",
-  "..............OPPPPPPOMMPPLLLLPLLLLPLLLPPPOPPPPPO...............",
-  "..............OPPPPMMOPPPPLLLPLLLLPLLLLPPPOPPMMPO...............",
-  "..............OPMMPPPOPPPPPPPMMPPPPPPPPPPPOMPPPPO...............",
-  "..............OPPPPPPOPPPPMMPPPPPPPPPPPMMPOPPPPPO...............",
-  "........OOO..OPPPPPPPRRMYYPPPYYYYYYPMMPYYORRPPPPPO..OOO.........",
-  "......OOMPPOOPPPPPPPMRROYYPPPYYYYYYPPPPYYPRRPPMMPPOOPPPOO.......",
-  ".....OPPPPPOPPPPPMMPPRRPYYPPPYYYYYYPPPPYYPRRMPPPPPPOPPPPMO......",
-  ".....OPPPPPPOPMMPPPPPRRPYYPMMPYYYYYPPPPYYMRRPPPPPPOPPMMPPO......",
-  ".....OPPPPPMOPPPPPPPPPRRMYYPPPPPPPPPPMYYPRRPPPPPPPOMPPPPPO......",
-  ".OOOOPPPMMPPOPPPPPPPPMRRPYYOPPPPPPMMOOYYPRRPPPPMMPOPPPPPPPOOOO..",
-  ".OPPPMMPPPPPPOPPPPMMPPRRPPYYOPPMMPPOPYYPPRRPMMPPPOPPPPPPPMMPPO..",
-  ".OMMPPPPPPPPPOPMMPPPPPPRRPYY.OPPPPOOPYYPRRMPPPPPPOPPPPMMPPPPPO..",
-  ".OPPPPPPPPPPMMOPPPPPPRPPRROYY.OPPO..YYMRRPRPPPPPOPPMMPPPPPPPPO..",
-  ".OPPPPPPPMMPPPPOPPPPPPRORR...YYOO.YY.OPRRRPPPPPOMMPPPPPPPPPPPO..",
-  ".OPPPPMMPPPPPPPPOPPMMOORPRR...........RRROOPPMOPPPPPPPPPPPMMPO..",
-  ".OPMMPPPPPPPPPPPMOOOOPPPPPORR.OOOO..RRPPPPMOOOPPPPPPPPPMMPPPPO..",
-  "..OPPPPPPPPPPMMPPPPOPPPPPPMOOOPPPPOOOPPMMPPPOPPPPPPPMMPPPPPPO...",
-  "...OPPPPPPMMPPPPPPPOPPPMMPPPPPPPPPPPMMPPPPPPOPPPPMMPPPPPPPPO....",
-  "....OPPMMPPPPPPPPPOPMMPPPPPPPPPPPMMPPPPPPPPPOPMMPPPPPPPPPPO.....",
-  "....OMMMPPPPPMMPPMOPMMPPPPPMMPMMPPMMPPPPPMMMMOPPMMPPPPPMMMO.....",
-  "....OMMPPPPPMMMMPOPMMPPPPPMMMPPPPMMPPPPPMMPPPOPMMPPPPMMMPPO.....",
-  ".....OPPPPPMMPPPPOMMPPLPMMMPLPPPMMLPPMMMLPPPOPMMPPMMPMMPPO......",
-  ".....OPPMMMMPSPPPMOPPMMSMLPPSPPLMSMMPLMMPPPSOMMMMPPPMMPPPO......",
-  "......OSPMMPSPPPMMOMPPSMMPPSPPMMMPPPPMMPPPSOMMPSPPPMMPPPO.......",
-  "......KOMMPSPPPMMPPOPSMMPPSPMMMSPPPPMMPPPMOMMPSPPPMMPPMO........",
-  ".....KHHOPSPMMMMPPPOOMMPPMMPMMSPPPPMMPMMSPOOPSPPPMMMMPOKKK......",
-  "...KKGGGGOOOOMMPPOOKOMMMSPPMMSPPPPMMMPPSPOKKOOPPMMOOOOGGGGK.....",
-  "..KGGGGGGGGHHOOOOGGGKOPSPPMMSPPPMMMPPPSPOGGGGHOOOOGGGGGGGGGK....",
-  "..KGGGGGGHHGGGGGGGGGGGOPPMMSPMMPMMPPPSPOGGGHHGGGGGGGGGGGGGGGK...",
-  "..KGGGGHHGGGGGGGGGGGGGGOOMMMPPPMMPPPSPMOGHHGGGGGGGGGGGGGGGHHGK..",
-  "..KGGHHGGGGGGGGGGGGGGGHHGOPPPPMMPPPSMMOHHGGGGGGGGGGGGGGGHHGGGK..",
-  "..KHHGGGGGGGGGGGGGGGHHGGGGOPPMMPPMMPMOHGGGGGGGGGGGGGGGHHGGGGGK..",
-  "..KHHHHHHHHHHHHHHHHHHHHHHHHOOMMMPSPOOHHHHHHHHHHHHHHHHHHHHHHHHK..",
-  "..KGGGGGGGGGGGGGHHGGGGGGGGGGGOPPSPOGGGGGGGGGGGGGGGHHGGGGGGGGGK..",
-  "...KTTTTTTTTTTHHTTTTTTTTTTTTTTOSPOTTTTTTTTTTTTTTHHTTTTTTTTTTK...",
-  "....KKTTTTTTHHTTTTTTTTTTTTTTTHHOOTTTTTTTTTTTTTHHTTTTTTTTTTKK....",
-  "......KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK......",
-  "................................................................",
-];
-
-function shadeHex(hex: string, factor: number): string {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return hex;
-  const r = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * factor)));
-  const g = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * factor)));
-  const b = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * factor)));
-  return `rgb(${r},${g},${b})`;
-}
 export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backgroundOnly?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const badgeRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const dotRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const themeRef = useRef<KoiThemeConfig>(DEFAULT_KOI_THEME);
+  const spotsRef = useRef<{ rx: number; ry: number }[] | null>(null);
+  const shownRef = useRef<{ rx: number; ry: number }[]>(LOTUS_SPOTS);
   const hoveredRef = useRef<number | null>(null);
-  const selectedRef = useRef<number | null>(null);
-  const moveModeRef = useRef<boolean>(false);
-  const draggingIdxRef = useRef<number | null>(null);
-  const draggedMovedRef = useRef<boolean>(false);
-  const moveHoverIdxRef = useRef<number | null>(null);
-  const lotusesRef = useRef<LotusNode[]>([]);
-
-  useEffect(() => {
-    themeRef.current = loadKoiTheme();
-    const onTheme = (e: Event) => {
-      const custom = e as CustomEvent<KoiThemeConfig>;
-      themeRef.current = custom.detail || loadKoiTheme();
-    };
-    window.addEventListener("koi:theme-updated", onTheme);
-    return () => window.removeEventListener("koi:theme-updated", onTheme);
-  }, []);
+  const moveModeRef = useRef(false);
+  const dragRef = useRef<number | null>(null);
+  const movedRef = useRef(false);
+  const redrawRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -722,184 +1138,55 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
     const [px, ctx] = makeCanvas(1, PX_H);
     const scene = createSakuraScene();
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let theme: KoiThemeConfig = loadKoiTheme() ?? DEFAULT_KOI_THEME;
+    const sprites: { key: string; img: HTMLCanvasElement }[] = [];
+    const lit = ROUTES.map(() => 0);
+    let bloomStart = performance.now();
     let raf = 0;
     let last = 0;
     let sceneW = 0;
     let width = 0;
     let height = 0;
 
-    let savedSpots = WATER_LOTUS_SPOTS;
     try {
-      const raw = window.localStorage.getItem("planner2027_sakura_spots");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length === ROUTES.length) savedSpots = parsed;
-      }
+      const saved = JSON.parse(window.localStorage.getItem("planner2027_lotus_spots_v2") ?? "null");
+      if (Array.isArray(saved) && saved.length === ROUTES.length) spotsRef.current = saved;
     } catch {}
-
-    lotusesRef.current = ROUTES.map((route, i) => ({
-      i,
-      route,
-      rx: savedSpots[i]?.rx ?? WATER_LOTUS_SPOTS[i].rx,
-      ry: savedSpots[i]?.ry ?? WATER_LOTUS_SPOTS[i].ry,
-      phase: i * 1.1,
-      bloom: 0,
-      hovered: false,
-    }));
-
-    const onMoveToggle = (e: Event) => {
-      const custom = e as CustomEvent<boolean>;
-      moveModeRef.current = Boolean(custom.detail);
-    };
-    const onContainerPointerDown = (e: PointerEvent) => {
-      if (!moveModeRef.current) return;
-      const rect = container.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const padX = Math.min(72, rect.width * 0.18);
-      let closestIdx: number | null = null;
-      let closestDist = 48;
-      lotusesRef.current.forEach((l, idx) => {
-        const lx = Math.min(rect.width - padX, Math.max(padX, rect.width * l.rx));
-        const ly = Math.min(rect.height - 96, Math.max(rect.height * 0.62, rect.height * l.ry));
-        const d = Math.hypot(mx - lx, my - ly);
-        if (d < closestDist) {
-          closestDist = d;
-          closestIdx = idx;
-        }
-      });
-      if (closestIdx !== null) {
-        draggingIdxRef.current = closestIdx;
-        draggedMovedRef.current = false;
-      }
-    };
-    const onPointerMove = (e: PointerEvent) => {
-      if (moveModeRef.current && draggingIdxRef.current === null) {
-        const rect = container.getBoundingClientRect();
-        const mx = e.clientX - rect.left;
-        const my = e.clientY - rect.top;
-        const padX = Math.min(72, rect.width * 0.18);
-        let found: number | null = null;
-        let bestDist = 48;
-        lotusesRef.current.forEach((l, idx) => {
-          const lx = Math.min(rect.width - padX, Math.max(padX, rect.width * l.rx));
-          const ly = Math.min(rect.height - 96, Math.max(rect.height * 0.62, rect.height * l.ry));
-          const d = Math.hypot(mx - lx, my - ly);
-          if (d < bestDist) {
-            bestDist = d;
-            found = idx;
-          }
-        });
-        moveHoverIdxRef.current = found;
-        container.style.cursor = found !== null ? "grab" : "";
-      } else if (draggingIdxRef.current !== null) {
-        container.style.cursor = "grabbing";
-      } else {
-        container.style.cursor = "";
-      }
-      if (draggingIdxRef.current === null) return;
-      const rect = container.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      draggedMovedRef.current = true;
-      const l = lotusesRef.current[draggingIdxRef.current];
-      if (!l) return;
-      l.rx = Math.min(0.88, Math.max(0.12, (e.clientX - rect.left) / rect.width));
-      l.ry = Math.min(0.89, Math.max(0.62, (e.clientY - rect.top) / rect.height));
-    };
-    const onPointerUp = () => {
-      if (draggingIdxRef.current !== null) {
-        draggingIdxRef.current = null;
-        const spots = lotusesRef.current.map((l) => ({ rx: l.rx, ry: l.ry }));
-        window.localStorage.setItem("planner2027_sakura_spots", JSON.stringify(spots));
-      }
-    };
-
-    window.addEventListener("garden:move-mode", onMoveToggle);
-    container.addEventListener("pointerdown", onContainerPointerDown);
-    window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", onPointerUp);
 
     const drawLotuses = (t: number, dt: number) => {
       if (backgroundOnly) return;
-      const scaleX = px.width / Math.max(1, sceneW);
-      const scaleY = PX_H / Math.max(1, height);
-      const padX = Math.min(72, width * 0.18);
+      const scale = PX_H / height;
+      const size = Math.max(0.5, Math.min(1, width / 1000));
+      shownRef.current = spotsRef.current ?? (width < 600 ? PHONE_SPOTS : LOTUS_SPOTS);
+      shownRef.current.forEach((spot, i) => {
+        const color = theme.mode === "default" ? null : resolveKoiColor(theme, i, t);
+        const frame = still ? LOTUS_FRAMES.length - 1 : bloomFrame(t - bloomStart / 1000, i);
+        const key = `${color ?? "scene"}-${frame}`;
+        if (sprites[i]?.key !== key) sprites[i] = { key, img: makeLotus(frame, color) };
+        lit[i] += ((hoveredRef.current === i || dragRef.current === i ? 1 : 0) - lit[i]) * Math.min(1, dt * 8);
 
-      lotusesRef.current.forEach((l) => {
-        l.hovered =
-          hoveredRef.current === l.i ||
-          selectedRef.current === l.i ||
-          (moveModeRef.current && (moveHoverIdxRef.current === l.i || draggingIdxRef.current === l.i));
-        l.bloom += ((l.hovered ? 1 : 0) - l.bloom) * Math.min(1, dt * 6);
+        const padX = Math.min(72, width * 0.13);
+        const x = Math.min(width - padX, Math.max(padX, width * spot.rx));
+        const y = Math.min(height - 112, Math.max(height * 0.66, height * spot.ry)) + Math.sin(t * 1.4 + i * 1.3) * 2;
+        drawLotus(ctx, sprites[i].img, x * scale, y * scale, size, lit[i], t);
 
-        const cfg = themeRef.current;
-        const isDefault = cfg.mode === "default";
-        const midColor = isDefault ? "#F48FB1" : resolveKoiColor(cfg, l.i, t);
-
-        const dotEl = dotRefs.current[l.i];
-        if (dotEl) {
-          dotEl.style.backgroundColor = midColor;
-          dotEl.style.boxShadow = `0 0 8px ${midColor}`;
+        const button = buttonRefs.current[i];
+        if (button) {
+          button.style.display = "flex";
+          button.style.left = `${x}px`;
+          button.style.top = `${y - (30 * size) / scale}px`;
+          button.style.width = `${(60 * size) / scale}px`;
+          button.style.height = `${(42 * size) / scale + 28}px`;
         }
-
-        const screenLx = Math.min(width - padX, Math.max(padX, width * l.rx));
-        const screenLy = Math.min(height - 96, Math.max(height * 0.62, height * l.ry)) + Math.sin(t * 1.6 + l.phase) * 3;
-        const lx = Math.round(screenLx * scaleX);
-        const ly = Math.round(screenLy * scaleY);
-
-        if (l.bloom > 0.04) {
-          glow(ctx, lx, ly - 8, Math.round(24 + l.bloom * 8), "255,215,235", 0.38 * l.bloom);
-        }
-
-        const palette: Record<string, string> = {
-          O: isDefault ? "#E94E70" : shadeHex(midColor, 0.55),
-          P: isDefault ? "#F9D8E2" : shadeHex(midColor, 1.22),
-          L: isDefault ? "#FFF0F3" : shadeHex(midColor, 1.38),
-          M: midColor,
-          S: shadeHex(midColor, 0.85),
-          D: shadeHex(midColor, 0.68),
-          Y: "#FFDC1A",
-          R: "#FF8500",
-          K: "#0D2B1B",
-          G: "#1B5E38",
-          H: "#287A4A",
-          T: "#134227",
-        };
-
-        const spriteW = LOTUS_SPRITE[0]?.length ?? 64;
-        const spriteH = LOTUS_SPRITE.length;
-        const [spCanvas, spCtx] = makeCanvas(spriteW, spriteH);
-        for (let r = 0; r < spriteH; r++) {
-          const row = LOTUS_SPRITE[r];
-          for (let c = 0; c < row.length; c++) {
-            const col = palette[row[c]];
-            if (col) box(spCtx, col, c, r);
-          }
-        }
-
-        // Petals open outward & upward as `l.bloom` increases on hover/click
-        const drawW = Math.round(spriteW * (0.56 + l.bloom * 0.16));
-        const drawH = Math.round(spriteH * (0.54 + l.bloom * 0.14));
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(spCanvas, lx - Math.floor(drawW / 2), ly - drawH + 6, drawW, drawH);
-
-        const el = badgeRefs.current[l.i];
-        if (el) {
-          const clampedLeft = Math.min(width - 66, Math.max(66, screenLx));
-          el.style.left = `${clampedLeft}px`;
-          el.style.top = `${Math.max(76, screenLy - 38 - Math.round(l.bloom * 6))}px`;
-          el.style.transform = "translate(-50%, -100%)";
-          el.style.opacity = l.hovered ? "1" : "0.95";
-          el.style.display = "block";
-        }
+        const dot = dotRefs.current[i];
+        if (dot) dot.style.backgroundColor = color ?? "#F5A4C3";
       });
     };
+
     const draw = (now: number) => {
-      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+      const dt = last ? Math.min(0.05, Math.max(0, now - last) / 1000) : 0;
       last = now;
-      const t = now / 1000;
-      scene.render(ctx, t, dt);
-      drawLotuses(t, dt);
+      scene.render(ctx, now / 1000, dt, () => drawLotuses(now / 1000, still ? 1 : dt));
       main.imageSmoothingEnabled = false;
       main.drawImage(px, 0, 0, sceneW, height);
     };
@@ -907,13 +1194,16 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
       draw(now);
       raf = requestAnimationFrame(loop);
     };
+    redrawRef.current = () => {
+      if (still) draw(performance.now());
+    };
 
     const resize = () => {
       const rect = container.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       width = rect.width;
       height = rect.height;
-      sceneW = Math.max(rect.width, window.innerWidth);
+      sceneW = Math.max(width, window.innerWidth);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.floor(sceneW * dpr);
       canvas.height = Math.floor(height * dpr);
@@ -921,33 +1211,63 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
       canvas.style.height = `${height}px`;
       main.setTransform(dpr, 0, 0, dpr, 0, 0);
       px.width = Math.max(170, Math.round((PX_H * sceneW) / height));
-      scene.resize(px.width, Math.round(px.width * Math.min(1, rect.width / sceneW)));
+      scene.resize(px.width, Math.round(px.width * Math.min(1, width / sceneW)));
       draw(performance.now());
+    };
+
+    const onTheme = (e: Event) => {
+      theme = (e as CustomEvent<KoiThemeConfig>).detail || loadKoiTheme();
+      bloomStart = performance.now();
+      redrawRef.current();
+    };
+    const onMoveMode = (e: Event) => {
+      moveModeRef.current = Boolean((e as CustomEvent<boolean>).detail);
     };
 
     const observer = new ResizeObserver(resize);
     observer.observe(container);
     window.addEventListener("resize", resize);
+    window.addEventListener("koi:theme-updated", onTheme);
+    window.addEventListener("garden:move-mode", onMoveMode);
     resize();
     if (!still) raf = requestAnimationFrame(loop);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", resize);
-      window.removeEventListener("garden:move-mode", onMoveToggle);
-      container.removeEventListener("pointerdown", onContainerPointerDown);
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("koi:theme-updated", onTheme);
+      window.removeEventListener("garden:move-mode", onMoveMode);
       cancelAnimationFrame(raf);
     };
   }, [backgroundOnly]);
 
-  const handleBadgeClick = (i: number, href: string) => () => {
-    if (moveModeRef.current || draggedMovedRef.current) {
-      draggedMovedRef.current = false;
-      return;
-    }
-    selectedRef.current = i;
-    setTimeout(() => router.push(href), 260);
+  const startDrag = (i: number) => (e: React.PointerEvent<HTMLButtonElement>) => {
+    movedRef.current = false;
+    if (!moveModeRef.current) return;
+    dragRef.current = i;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const drag = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const i = dragRef.current;
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (i === null || !rect) return;
+    movedRef.current = true;
+    spotsRef.current = shownRef.current.map((s, n) =>
+      n === i
+        ? {
+            rx: Math.min(0.94, Math.max(0.06, (e.clientX - rect.left) / rect.width)),
+            ry: Math.min(0.9, Math.max(0.66, (e.clientY - rect.top) / rect.height)),
+          }
+        : s
+    );
+    shownRef.current = spotsRef.current;
+    redrawRef.current();
+  };
+
+  const endDrag = () => {
+    if (dragRef.current === null) return;
+    dragRef.current = null;
+    if (spotsRef.current) window.localStorage.setItem("planner2027_lotus_spots_v2", JSON.stringify(spotsRef.current));
   };
 
   return (
@@ -957,34 +1277,33 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
         style={{ imageRendering: "pixelated" }}
         className="fixed inset-0 block z-0 pointer-events-none"
       />
-      {!backgroundOnly && (
-        <div className="absolute inset-0 w-full h-full pointer-events-auto">
-          {ROUTES.map((route, i) => {
-            const active = pathname === route.href;
-            return (
-              <div
-                key={route.href}
-                ref={(el) => { badgeRefs.current[i] = el ?? null; }}
-                onMouseEnter={() => { hoveredRef.current = i; }}
-                onMouseLeave={() => { if (hoveredRef.current === i) hoveredRef.current = null; }}
-                onPointerDown={() => { if (moveModeRef.current) { draggingIdxRef.current = i; draggedMovedRef.current = false; } }}
-                onClick={handleBadgeClick(i, route.href)}
-                onKeyDown={(e) => { if (e.key === "Enter") handleBadgeClick(i, route.href)(); }}
-                className={`absolute z-20 inline-flex items-center gap-1.5 rounded-full border border-pink-200/50 bg-[#231538]/85 backdrop-blur-xl px-3.5 py-1.5 text-xs font-medium text-pink-50 shadow-[0_6px_20px_rgba(12,8,28,0.45)] transition-colors duration-300 cursor-pointer select-none hover:border-white hover:bg-[#2E1B4A]/95 ${active ? "ring-1 ring-white/85" : ""}`}
-                role="button"
-                tabIndex={0}
-                style={{ display: "none" }}
-              >
-                <span
-                  ref={(el) => { dotRefs.current[i] = el ?? null; }}
-                  className="w-2 h-2 rounded-full bg-[#F9A8D4]"
-                />
-                {route.name}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {!backgroundOnly &&
+        ROUTES.map((route, i) => (
+          <button
+            key={route.href}
+            ref={(el) => { buttonRefs.current[i] = el; }}
+            type="button"
+            style={{ display: "none" }}
+            className="absolute z-20 -translate-x-1/2 flex-col items-center justify-end cursor-pointer select-none touch-none"
+            onPointerEnter={() => { hoveredRef.current = i; redrawRef.current(); }}
+            onPointerLeave={() => { hoveredRef.current = null; redrawRef.current(); }}
+            onPointerDown={startDrag(i)}
+            onPointerMove={drag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onClick={() => {
+              if (!moveModeRef.current && !movedRef.current) router.push(route.href);
+              movedRef.current = false;
+            }}
+          >
+            <span
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-pink-200/40 bg-[#231538]/80 px-2.5 py-1 text-[11px] font-medium text-pink-50 sm:text-xs ${pathname === route.href ? "ring-1 ring-white/85" : ""}`}
+            >
+              <span ref={(el) => { dotRefs.current[i] = el; }} className="w-1.5 h-1.5 rounded-full bg-[#F5A4C3]" />
+              {route.name}
+            </span>
+          </button>
+        ))}
     </div>
   );
 }

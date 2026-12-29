@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import ThemeSwitcher from "./ThemeSwitcher";
 import { Fish, Palette, Plus, RotateCcw, Settings, Sparkles, X } from "lucide-react";
 import {
   DEFAULT_KOI_ORANGE,
@@ -217,6 +218,8 @@ export default function KoiColorCustomizer() {
       )}
 
       <div className="flex items-center gap-2">
+        <ThemeSwitcher />
+
         <Link
           href="/settings"
           title="Account & Settings"

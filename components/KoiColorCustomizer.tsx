@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import ThemeSwitcher from "./ThemeSwitcher";
-import { Fish, Flower2, Palette, Plus, RotateCcw, Settings, Sparkles, X } from "lucide-react";
+import { Fish, Flower2, Move, Palette, Plus, RotateCcw, Settings, Sparkles, X } from "lucide-react";
 import { AppThemeId, loadActiveTheme } from "@/lib/appThemes";
 import {
   DEFAULT_KOI_ORANGE,
@@ -21,6 +21,7 @@ export default function KoiColorCustomizer() {
   const [cfg, setCfg] = useState<KoiThemeConfig>(DEFAULT_KOI_THEME);
   const [rotPick, setRotPick] = useState("#F472B6");
   const [activeTheme, setActiveTheme] = useState<AppThemeId>("koi-pond");
+  const [moveFlowers, setMoveFlowers] = useState(false);
 
   useEffect(() => {
     setCfg(loadKoiTheme());
@@ -246,6 +247,26 @@ export default function KoiColorCustomizer() {
           {activeTheme === "garden" ? <Flower2 className="w-4 h-4 text-[#183830]" /> : <Fish className="w-4 h-4 text-[#183830]" />}
           <span>{activeTheme === "garden" ? "Change Flower Colour" : "Change Fish Colour"}</span>
         </button>
+
+        {activeTheme === "garden" && (
+          <button
+            type="button"
+            onClick={() => {
+              const next = !moveFlowers;
+              setMoveFlowers(next);
+              window.dispatchEvent(new CustomEvent("garden:move-mode", { detail: next }));
+            }}
+            title="Drag flower labels to reposition them"
+            className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-semibold shadow-xl border transition cursor-pointer ${
+              moveFlowers
+                ? "bg-[#263C2B] text-amber-50 border-amber-200/70 ring-2 ring-white"
+                : "bg-white hover:bg-sky-50 text-[#183830] border-white"
+            }`}
+          >
+            <Move className="w-3.5 h-3.5" />
+            <span>{moveFlowers ? "Done Moving" : "Move Flowers"}</span>
+          </button>
+        )}
       </div>
     </div>
   );

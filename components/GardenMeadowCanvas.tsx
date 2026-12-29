@@ -58,6 +58,9 @@ export default function GardenMeadowCanvas() {
   const dotRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const themeRef = useRef<KoiThemeConfig>(DEFAULT_KOI_THEME);
   const hoveredRef = useRef<number | null>(null);
+  const moveModeRef = useRef<boolean>(false);
+  const draggingIdxRef = useRef<number | null>(null);
+  const draggedMovedRef = useRef<boolean>(false);
   const selectedRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastFrameRef = useRef<number>(0);
@@ -99,11 +102,20 @@ export default function GardenMeadowCanvas() {
     resize();
     window.addEventListener("resize", resize);
 
+    let savedSpots = MEADOW_SPOTS;
+    try {
+      const raw = window.localStorage.getItem("planner2027_garden_spots");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length === ROUTES.length) savedSpots = parsed;
+      }
+    } catch {}
+
     blossomsRef.current = ROUTES.map((route, i) => ({
       i,
       route,
-      rx: MEADOW_SPOTS[i].rx,
-      ry: MEADOW_SPOTS[i].ry,
+      rx: savedSpots[i]?.rx ?? MEADOW_SPOTS[i].rx,
+      ry: savedSpots[i]?.ry ?? MEADOW_SPOTS[i].ry,
       phase: i * 1.15,
       scale: 0.95 + (i % 3) * 0.1,
       glow: 0,
@@ -111,6 +123,40 @@ export default function GardenMeadowCanvas() {
       petals: 5 + (i % 4),
       stemH: 26 + (i % 3) * 5,
     }));
+
+    const onMoveToggle = (e: Event) => {
+      const custom = e as CustomEvent<boolean>;
+      moveModeRef.current = Boolean(custom.detail);
+    };
+    const onMoveReset = () => {
+      blossomsRef.current.forEach((b, idx) => {
+        b.rx = MEADOW_SPOTS[idx].rx;
+        b.ry = MEADOW_SPOTS[idx].ry;
+      });
+      window.localStorage.removeItem("planner2027_garden_spots");
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (draggingIdxRef.current === null) return;
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      draggedMovedRef.current = true;
+      const idx = draggingIdxRef.current;
+      const b = blossomsRef.current[idx];
+      if (!b) return;
+      b.rx = Math.min(0.88, Math.max(0.12, (e.clientX - rect.left) / rect.width));
+      b.ry = Math.min(0.86, Math.max(0.18, (e.clientY - rect.top + 28) / rect.height));
+    };
+    const onPointerUp = () => {
+      if (draggingIdxRef.current !== null) {
+        draggingIdxRef.current = null;
+        const spots = blossomsRef.current.map((b) => ({ rx: b.rx, ry: b.ry }));
+        window.localStorage.setItem("planner2027_garden_spots", JSON.stringify(spots));
+      }
+    };
+    window.addEventListener("garden:move-mode", onMoveToggle);
+    window.addEventListener("garden:reset-spots", onMoveReset);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
 
     pollenRef.current = Array.from({ length: 24 }, () => ({
       x: Math.random() * Math.max(400, width),
@@ -229,33 +275,117 @@ export default function GardenMeadowCanvas() {
       ctx.restore();
     }
 
-    function drawGardenSign(sx: number, sy: number, label: string) {
+    type VegType = "cabbages" | "carrots" | "tomatoes" | "beetroot" | "cucumbers" | "pumpkins";
+
+    function drawGardenSign(sx: number, sy: number, type: VegType) {
       ctx.save();
       ctx.translate(sx, sy);
+      // Wooden post
       ctx.fillStyle = "#5C3D28";
-      ctx.fillRect(-1.5, -6, 3, 18);
-      ctx.font = "600 9.5px sans-serif";
-      const tw = ctx.measureText(label).width;
-      const boxW = tw + 10;
+      ctx.fillRect(-1.5, -5, 3, 18);
+      // Cream wooden sign plaque
       ctx.fillStyle = "#FDF8E8";
       ctx.strokeStyle = "#5C3D28";
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.roundRect(-boxW * 0.5, -18, boxW, 13, 3.5);
+      ctx.roundRect(-13, -24, 26, 20, 4);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#2F3E2E";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, 0, -11.5);
+
+      // Illustrated full-grown vegetable icon on the sign
+      ctx.save();
+      ctx.translate(0, -14);
+      if (type === "carrots") {
+        ctx.strokeStyle = "#3D7A40";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(2, -3);
+        ctx.lineTo(6, -7);
+        ctx.moveTo(2, -3);
+        ctx.lineTo(7, -3);
+        ctx.stroke();
+        ctx.fillStyle = "#F47C2C";
+        ctx.beginPath();
+        ctx.moveTo(3, -4);
+        ctx.lineTo(0, -1);
+        ctx.lineTo(-6, 6);
+        ctx.closePath();
+        ctx.fill();
+      } else if (type === "cabbages") {
+        ctx.fillStyle = "#7BA852";
+        ctx.beginPath();
+        ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#F7F5E6";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.6, 0.2, 2.8);
+        ctx.stroke();
+      } else if (type === "tomatoes") {
+        ctx.fillStyle = "#E63946";
+        ctx.beginPath();
+        ctx.arc(0, 1, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#2E6F40";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-3, -4);
+        ctx.lineTo(0, -2);
+        ctx.lineTo(3, -4);
+        ctx.moveTo(0, -2);
+        ctx.lineTo(0, -6);
+        ctx.stroke();
+      } else if (type === "beetroot") {
+        ctx.strokeStyle = "#4A8B4C";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -3);
+        ctx.lineTo(-3, -7);
+        ctx.moveTo(0, -3);
+        ctx.lineTo(3, -7);
+        ctx.stroke();
+        ctx.fillStyle = "#8E2456";
+        ctx.beginPath();
+        ctx.arc(0, 1, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-1.5, 5);
+        ctx.lineTo(0, 8);
+        ctx.lineTo(1.5, 5);
+        ctx.fill();
+      } else if (type === "cucumbers") {
+        ctx.save();
+        ctx.rotate(-0.45);
+        ctx.fillStyle = "#3E8849";
+        ctx.beginPath();
+        ctx.roundRect(-7, -2.6, 14, 5.2, 2.6);
+        ctx.fill();
+        ctx.fillStyle = "#A3D977";
+        ctx.fillRect(-3, -1, 1.5, 1.5);
+        ctx.fillRect(2, 0.5, 1.5, 1.5);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = "#E76F51";
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 6.2, 4.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#B84A2E";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 2.6, 4.8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#4A7C44";
+        ctx.fillRect(-1, -5.5, 2, 2.5);
+      }
+      ctx.restore();
       ctx.restore();
     }
 
     function drawVegPatch(
       bx: number,
       by: number,
-      type: "cabbages" | "carrots" | "tomatoes" | "beetroot" | "cucumbers" | "pumpkins",
-      label: string,
+      type: VegType,
+      _label: string,
       count: number,
       s: number
     ) {
@@ -265,7 +395,7 @@ export default function GardenMeadowCanvas() {
       const bedW = count * 26 + 14;
       ctx.fillStyle = "#7D5430";
       ctx.beginPath();
-      ctx.roundRect(-bedW * 0.5, -9, bedW, 18, 9);
+      ctx.roundRect(-bedW * 0.5, -8, bedW, 16, 8);
       ctx.fill();
       ctx.strokeStyle = "#5B3B1E";
       ctx.lineWidth = 1;
@@ -284,61 +414,71 @@ export default function GardenMeadowCanvas() {
           ctx.arc(cx, -2, 5, 0.3, 2.7);
           ctx.stroke();
         } else if (type === "carrots") {
-          ctx.strokeStyle = "#4A8B4C";
-          ctx.lineWidth = 1.6;
+          // Carrots grow underground: only feathery leafy green tops sprout above the soil
+          ctx.strokeStyle = "#4B9449";
+          ctx.lineWidth = 1.8;
+          ctx.lineCap = "round";
           ctx.beginPath();
-          ctx.moveTo(cx, -4);
-          ctx.lineTo(cx - 4, -12);
-          ctx.moveTo(cx, -4);
-          ctx.lineTo(cx, -13);
-          ctx.moveTo(cx, -4);
-          ctx.lineTo(cx + 4, -12);
+          ctx.moveTo(cx, -1);
+          ctx.quadraticCurveTo(cx - 5, -8, cx - 7, -12);
+          ctx.moveTo(cx, -1);
+          ctx.lineTo(cx, -14);
+          ctx.moveTo(cx, -1);
+          ctx.quadraticCurveTo(cx + 5, -8, cx + 7, -12);
           ctx.stroke();
-          ctx.fillStyle = "#F48438";
+        } else if (type === "beetroot") {
+          // Beetroot grows underground: lush red-veined green leaves above the soil
+          ctx.fillStyle = "#4D8B4E";
           ctx.beginPath();
-          ctx.moveTo(cx - 3.5, -4);
-          ctx.lineTo(cx + 3.5, -4);
-          ctx.lineTo(cx, 5);
-          ctx.closePath();
+          ctx.ellipse(cx - 3.5, -8, 3.2, 5.5, -0.35, 0, Math.PI * 2);
+          ctx.ellipse(cx + 3.5, -8, 3.2, 5.5, 0.35, 0, Math.PI * 2);
           ctx.fill();
+          ctx.strokeStyle = "#A8325E";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(cx, -2);
+          ctx.lineTo(cx - 4, -10);
+          ctx.moveTo(cx, -2);
+          ctx.lineTo(cx + 4, -10);
+          ctx.stroke();
         } else if (type === "tomatoes") {
+          // Upright staked tomato plant with red cherry tomatoes
           ctx.strokeStyle = "#5C3D28";
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.moveTo(cx, 2);
-          ctx.lineTo(cx, -17);
+          ctx.lineTo(cx, -18);
           ctx.stroke();
           ctx.fillStyle = "#568E52";
           ctx.beginPath();
           ctx.arc(cx - 3, -9, 4.5, 0, Math.PI * 2);
-          ctx.arc(cx + 3, -12, 4.5, 0, Math.PI * 2);
+          ctx.arc(cx + 3, -13, 4.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = "#E63946";
           ctx.beginPath();
-          ctx.arc(cx - 3.5, -8, 2.6, 0, Math.PI * 2);
-          ctx.arc(cx + 3.5, -11, 2.6, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (type === "beetroot") {
-          ctx.strokeStyle = "#9E2A5B";
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(cx, -4);
-          ctx.lineTo(cx - 4, -12);
-          ctx.moveTo(cx, -4);
-          ctx.lineTo(cx + 4, -12);
-          ctx.stroke();
-          ctx.fillStyle = "#8E2456";
-          ctx.beginPath();
-          ctx.arc(cx, -1, 5.5, 0, Math.PI * 2);
+          ctx.arc(cx - 3.5, -8, 2.5, 0, Math.PI * 2);
+          ctx.arc(cx + 3.5, -12, 2.5, 0, Math.PI * 2);
           ctx.fill();
         } else if (type === "cucumbers") {
-          ctx.fillStyle = "#629C58";
+          // Cucumber trellis plant with climbing vine & hanging green cucumbers
+          ctx.strokeStyle = "#6B4B32";
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.ellipse(cx, -4, 8, 4.5, 0, 0, Math.PI * 2);
+          ctx.moveTo(cx - 4, 2);
+          ctx.lineTo(cx - 4, -18);
+          ctx.moveTo(cx + 4, 2);
+          ctx.lineTo(cx + 4, -18);
+          ctx.moveTo(cx - 5, -13);
+          ctx.lineTo(cx + 5, -13);
+          ctx.stroke();
+          ctx.fillStyle = "#5B9A53";
+          ctx.beginPath();
+          ctx.arc(cx, -13, 5.5, 0, Math.PI * 2);
+          ctx.arc(cx - 2, -7, 4.5, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = "#2E6F40";
+          ctx.fillStyle = "#2D6A3E";
           ctx.beginPath();
-          ctx.roundRect(cx - 5, -3, 10, 4.2, 2);
+          ctx.roundRect(cx + 1.5, -10, 3.2, 8.5, 1.6);
           ctx.fill();
         } else {
           ctx.fillStyle = "#E76F51";
@@ -353,7 +493,7 @@ export default function GardenMeadowCanvas() {
         }
       }
 
-      drawGardenSign(bedW * 0.5 + 22, -2, label);
+      drawGardenSign(bedW * 0.5 + 18, 0, type);
       ctx.restore();
     }
 
@@ -361,88 +501,79 @@ export default function GardenMeadowCanvas() {
       ctx.save();
       ctx.translate(fx, fy);
       ctx.scale(s, s);
+      // Traditional barn-red main farmhouse + side wing + silo
+      ctx.fillStyle = "#B83B2B";
+      ctx.fillRect(-62, -38, 78, 52);
+      ctx.fillRect(16, -26, 46, 40);
+      // White corner & roofline trim
       ctx.fillStyle = "#FDF8EC";
-      ctx.fillRect(-62, -36, 78, 50);
-      ctx.fillStyle = "#C85A48";
-      ctx.fillRect(16, -26, 48, 40);
-      ctx.fillStyle = "#E5DFD0";
-      ctx.fillRect(64, -38, 18, 52);
-      ctx.fillStyle = "#6D503B";
+      ctx.fillRect(-62, -38, 3.5, 52);
+      ctx.fillRect(12.5, -38, 3.5, 52);
+      ctx.fillRect(58.5, -26, 3.5, 40);
+      // Silo
+      ctx.fillStyle = "#EAE3D2";
+      ctx.fillRect(62, -40, 18, 54);
+      ctx.fillStyle = "#9E3224";
       ctx.beginPath();
-      ctx.arc(73, -38, 9, Math.PI, 0);
+      ctx.arc(71, -40, 9, Math.PI, 0);
       ctx.fill();
-      ctx.fillStyle = "#4A3224";
+      // Classic gambrel / pitched barn roofs with white eaves
+      ctx.fillStyle = "#4A2E22";
       ctx.beginPath();
-      ctx.moveTo(-68, -36);
-      ctx.lineTo(-23, -66);
-      ctx.lineTo(22, -36);
+      ctx.moveTo(-69, -38);
+      ctx.lineTo(-54, -56);
+      ctx.lineTo(-23, -68);
+      ctx.lineTo(8, -56);
+      ctx.lineTo(23, -38);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = "#FDF8EC";
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
       ctx.beginPath();
       ctx.moveTo(14, -26);
-      ctx.lineTo(40, -48);
-      ctx.lineTo(66, -26);
+      ctx.lineTo(39, -46);
+      ctx.lineTo(65, -26);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = "#6D503B";
-      ctx.fillRect(-46, -62, 9, 18);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.stroke();
+
+      // Chimney & smoke puff
+      ctx.fillStyle = "#7D4E3D";
+      ctx.fillRect(-46, -64, 9, 18);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.58)";
       ctx.beginPath();
-      ctx.arc(-41, -70, 5, 0, Math.PI * 2);
-      ctx.arc(-36, -77, 6.5, 0, Math.PI * 2);
+      ctx.arc(-41, -72, 5, 0, Math.PI * 2);
+      ctx.arc(-36, -79, 6.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#2C3E32";
-      ctx.fillRect(-48, -22, 14, 14);
-      ctx.fillRect(-10, -22, 14, 14);
-      ctx.fillStyle = "#F4A261";
-      ctx.fillRect(-29, -8, 12, 22);
+
+      // White-framed windows & hayloft window
       ctx.fillStyle = "#FDF8EC";
+      ctx.fillRect(-30, -53, 14, 11);
+      ctx.fillRect(-50, -24, 15, 14);
+      ctx.fillRect(-11, -24, 15, 14);
+      ctx.fillStyle = "#2C3E32";
+      ctx.fillRect(-28, -51, 10, 7);
+      ctx.fillRect(-48, -22, 11, 10);
+      ctx.fillRect(-9, -22, 11, 10);
+
+      // Classic white X-braced barn doors
+      ctx.fillStyle = "#FDF8EC";
+      ctx.fillRect(-33, -8, 20, 22);
       ctx.fillRect(28, -10, 22, 24);
-      ctx.strokeStyle = "#C85A48";
+      ctx.strokeStyle = "#B83B2B";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
+      ctx.moveTo(-33, -8);
+      ctx.lineTo(-13, 14);
+      ctx.moveTo(-13, -8);
+      ctx.lineTo(-33, 14);
       ctx.moveTo(28, -10);
       ctx.lineTo(50, 14);
       ctx.moveTo(50, -10);
       ctx.lineTo(28, 14);
       ctx.stroke();
-      ctx.restore();
-    }
-
-    function drawLittleHen(hx: number, hy: number) {
-      ctx.save();
-      ctx.translate(hx, hy);
-      ctx.fillStyle = "#FFFDF7";
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 7, 5, -0.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(-5, -5, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#E76F51";
-      ctx.beginPath();
-      ctx.arc(-5, -8.5, 1.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#F4A261";
-      ctx.beginPath();
-      ctx.moveTo(-8, -5);
-      ctx.lineTo(-11, -4);
-      ctx.lineTo(-8, -3);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    function drawFruitTree(tx: number, ty: number, r: number) {
-      drawFolkTree(tx, ty, r, "#689659", "trunk");
-      ctx.save();
-      ctx.fillStyle = "#F4A261";
-      const fruits = [[-0.45, -0.35], [0.35, -0.42], [-0.15, -0.58], [0.48, -0.05], [-0.42, 0.08], [0.12, 0.15]];
-      fruits.forEach(([fx, fy]) => {
-        ctx.beginPath();
-        ctx.arc(tx + fx * r, ty - r * 0.15 + fy * r, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-      });
       ctx.restore();
     }
 
@@ -712,11 +843,19 @@ export default function GardenMeadowCanvas() {
     rafRef.current = requestAnimationFrame(loop);
     return () => {
       window.removeEventListener("resize", resize);
+      window.removeEventListener("garden:move-mode", onMoveToggle);
+      window.removeEventListener("garden:reset-spots", onMoveReset);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
   const handleBadgeClick = (i: number, href: string) => () => {
+    if (moveModeRef.current || draggedMovedRef.current) {
+      draggedMovedRef.current = false;
+      return;
+    }
     selectedRef.current = i;
     setTimeout(() => router.push(href), 260);
   };
@@ -733,6 +872,7 @@ export default function GardenMeadowCanvas() {
               ref={(el) => { badgeRefs.current[i] = el ?? null; }}
               onMouseEnter={() => { hoveredRef.current = i; }}
               onMouseLeave={() => { if (hoveredRef.current === i) hoveredRef.current = null; }}
+              onPointerDown={() => { if (moveModeRef.current) { draggingIdxRef.current = i; draggedMovedRef.current = false; } }}
               onClick={handleBadgeClick(i, route.href)}
               onKeyDown={(e) => { if (e.key === "Enter") handleBadgeClick(i, route.href)(); }}
               className={`absolute z-20 inline-flex items-center gap-1.5 rounded-full border border-amber-50/50 bg-[#263C2B]/80 backdrop-blur-xl px-3.5 py-1.5 text-xs font-medium text-amber-50 shadow-[0_6px_20px_rgba(20,38,24,0.35)] transition-colors duration-300 cursor-pointer select-none hover:border-white hover:bg-[#263C2B]/95 ${active ? "ring-1 ring-white/80" : ""}`}

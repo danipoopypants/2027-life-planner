@@ -103,18 +103,20 @@ body, button, input, textarea, select {
 /* === Garden Meadow Theme Overrides === */
 html[data-theme="garden"] [class*="bg-[#07262C]"],
 html[data-theme="garden"] [class*="bg-[#072930]"],
-html[data-theme="garden"] [class*="bg-[#0B3942]"] {
+html[data-theme="garden"] [class*="bg-[#0B3942]"],
+html[data-theme="garden"] header,
+html[data-theme="garden"] section {
   background: linear-gradient(
-    135deg,
-    rgba(252, 249, 238, 0.24) 0%,
-    rgba(198, 224, 180, 0.16) 100%
+    145deg,
+    rgba(28, 52, 34, 0.74) 0%,
+    rgba(19, 38, 24, 0.80) 100%
   ) !important;
-  backdrop-filter: blur(22px) saturate(135%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(135%) !important;
-  border-color: rgba(250, 245, 228, 0.42) !important;
+  backdrop-filter: blur(20px) saturate(130%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(130%) !important;
+  border-color: rgba(250, 244, 224, 0.30) !important;
   box-shadow:
-    0 12px 36px rgba(24, 42, 26, 0.26),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+    0 12px 32px rgba(14, 28, 17, 0.35),
+    inset 0 1px 0 rgba(255, 250, 235, 0.18) !important;
 }
 
 html[data-theme="garden"] button.bg-white,

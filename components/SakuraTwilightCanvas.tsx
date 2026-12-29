@@ -25,13 +25,13 @@ const LOTUS_PINKS = [
 ];
 
 const WATER_LOTUS_SPOTS = [
-  { rx: 0.22, ry: 0.62 },
-  { rx: 0.77, ry: 0.61 },
-  { rx: 0.48, ry: 0.66 },
-  { rx: 0.20, ry: 0.76 },
-  { rx: 0.79, ry: 0.75 },
-  { rx: 0.36, ry: 0.84 },
-  { rx: 0.65, ry: 0.83 },
+  { rx: 0.20, ry: 0.63 },
+  { rx: 0.78, ry: 0.62 },
+  { rx: 0.48, ry: 0.67 },
+  { rx: 0.18, ry: 0.78 },
+  { rx: 0.80, ry: 0.77 },
+  { rx: 0.35, ry: 0.85 },
+  { rx: 0.66, ry: 0.84 },
 ];
 
 type LotusNode = {
@@ -56,7 +56,21 @@ type FallingPetal = {
   color: string;
 };
 
+type Firefly = { x: number; y: number; phase: number; speed: number; r: number };
 type WaterRipple = { x: number; y: number; r: number; maxR: number; alpha: number };
+
+const CANOPY_STIPPLES = Array.from({ length: 135 }, (_, idx) => {
+  const angle = (idx * 137.508 * Math.PI) / 180;
+  const dist = Math.sqrt((idx + 0.5) / 135);
+  const shades = ["#FFF1F7", "#FBCFE8", "#F9A8D4", "#F472B6", "#DB2777", "#BE185D"];
+  return {
+    ox: Math.cos(angle) * dist,
+    oy: Math.sin(angle) * dist * 0.62,
+    r: 0.08 + ((idx * 19) % 10) * 0.011,
+    color: shades[idx % shades.length],
+    highlight: idx % 4 === 0,
+  };
+});
 
 export default function SakuraTwilightCanvas() {
   const router = useRouter();
@@ -76,8 +90,8 @@ export default function SakuraTwilightCanvas() {
   const lastFrameRef = useRef<number>(0);
   const lotusesRef = useRef<LotusNode[]>([]);
   const petalsRef = useRef<FallingPetal[]>([]);
+  const firefliesRef = useRef<Firefly[]>([]);
   const ripplesRef = useRef<WaterRipple[]>([]);
-
   useEffect(() => {
     themeRef.current = loadKoiTheme();
     const onTheme = (e: Event) => {
@@ -128,21 +142,29 @@ export default function SakuraTwilightCanvas() {
       rx: savedSpots[i]?.rx ?? WATER_LOTUS_SPOTS[i].rx,
       ry: savedSpots[i]?.ry ?? WATER_LOTUS_SPOTS[i].ry,
       phase: i * 1.1,
-      scale: 0.94 + (i % 3) * 0.08,
+      scale: 0.96 + (i % 3) * 0.08,
       glow: 0,
       hovered: false,
     }));
 
-    const petalShades = ["#F9A8D4", "#FBCFE8", "#F472B6", "#FDF2F8"];
-    petalsRef.current = Array.from({ length: 42 }, () => ({
+    const petalShades = ["#FFF0F6", "#FBCFE8", "#F9A8D4", "#F472B6"];
+    petalsRef.current = Array.from({ length: 48 }, () => ({
       x: Math.random() * Math.max(420, sceneW),
       y: Math.random() * Math.max(500, height * 0.72),
-      vx: -8 + Math.random() * 18,
-      vy: 14 + Math.random() * 18,
+      vx: -6 + Math.random() * 16,
+      vy: 12 + Math.random() * 16,
       rot: Math.random() * Math.PI * 2,
-      vrot: (Math.random() - 0.5) * 2.4,
-      size: 3.2 + Math.random() * 3.2,
+      vrot: (Math.random() - 0.5) * 2.2,
+      size: 2.8 + Math.random() * 3,
       color: petalShades[Math.floor(Math.random() * petalShades.length)],
+    }));
+
+    firefliesRef.current = Array.from({ length: 28 }, (_, idx) => ({
+      x: Math.random() * Math.max(420, sceneW),
+      y: height * (0.34 + Math.random() * 0.45),
+      phase: idx * 0.7,
+      speed: 0.8 + Math.random() * 0.9,
+      r: 1.4 + Math.random() * 1.8,
     }));
 
     const onMoveToggle = (e: Event) => {
@@ -216,39 +238,115 @@ export default function SakuraTwilightCanvas() {
     container.addEventListener("pointerdown", onContainerPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
-    const stars = Array.from({ length: 65 }, (_, idx) => ({
+    const stars = Array.from({ length: 85 }, (_, idx) => ({
       rx: ((idx * 73) % 100) / 100,
       ry: ((idx * 37) % 44) / 100,
-      r: 0.7 + (idx % 3) * 0.55,
+      r: 0.6 + (idx % 3) * 0.55,
       twinkle: idx * 0.9,
     }));
 
-    function drawPagoda(px: number, py: number, s: number) {
+    function drawTexturedMoon(mx: number, my: number, r: number) {
+      ctx.save();
+      const halo = ctx.createRadialGradient(mx, my, r * 0.4, mx, my, r * 3.6);
+      halo.addColorStop(0, "rgba(255, 252, 245, 0.95)");
+      halo.addColorStop(0.28, "rgba(186, 230, 253, 0.42)");
+      halo.addColorStop(0.58, "rgba(244, 114, 182, 0.18)");
+      halo.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(mx, my, r * 3.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(mx, my, r, 0, Math.PI * 2);
+      ctx.clip();
+
+      const disc = ctx.createRadialGradient(mx - r * 0.25, my - r * 0.25, r * 0.1, mx, my, r);
+      disc.addColorStop(0, "#FFFFFF");
+      disc.addColorStop(0.65, "#F1F5F9");
+      disc.addColorStop(1, "#CBD5E1");
+      ctx.fillStyle = disc;
+      ctx.fillRect(mx - r, my - r, r * 2, r * 2);
+
+      ctx.fillStyle = "rgba(148, 163, 184, 0.24)";
+      [
+        [-0.25, -0.18, 0.28],
+        [0.18, -0.28, 0.22],
+        [0.24, 0.16, 0.30],
+        [-0.14, 0.28, 0.20],
+        [-0.42, 0.08, 0.16],
+      ].forEach(([ox, oy, cr]) => {
+        ctx.beginPath();
+        ctx.arc(mx + ox * r, my + oy * r, cr * r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function drawLantern(lx: number, ly: number, scale: number, t: number) {
+      const flicker = 0.88 + Math.sin(t * 5 + lx) * 0.12;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.scale(scale, scale);
+
+      const aura = ctx.createRadialGradient(0, 8, 2, 0, 8, 34 * flicker);
+      aura.addColorStop(0, "rgba(254, 240, 138, 0.85)");
+      aura.addColorStop(0.45, "rgba(245, 158, 11, 0.35)");
+      aura.addColorStop(1, "rgba(245, 158, 11, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 8, 34 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#1E1B18";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.lineTo(0, 0);
+      ctx.stroke();
+
+      ctx.fillStyle = "#FEF08A";
+      ctx.strokeStyle = "#92400E";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-5, 0, 10, 14, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#1C1917";
+      ctx.fillRect(-6, -1, 12, 2);
+      ctx.fillRect(-6, 13, 12, 2);
+      ctx.restore();
+    }
+
+    function drawPagodaAndPavilion(px: number, py: number, s: number, t: number) {
       ctx.save();
       ctx.translate(px, py);
       ctx.scale(s, s);
-      for (let tier = 0; tier < 3; tier++) {
-        const w = 54 - tier * 10;
-        const y = -tier * 24;
-        ctx.fillStyle = "#181333";
-        ctx.fillRect(-w * 0.34, y - 16, w * 0.68, 16);
-        ctx.fillStyle = "rgba(253, 224, 130, 0.78)";
-        ctx.fillRect(-w * 0.14, y - 12, w * 0.28, 8);
-        ctx.fillStyle = "#120E29";
+      for (let tier = 0; tier < 4; tier++) {
+        const w = 64 - tier * 10;
+        const y = -tier * 22;
+        ctx.fillStyle = "#14102B";
+        ctx.fillRect(-w * 0.34, y - 15, w * 0.68, 15);
+        ctx.fillStyle = "rgba(254, 240, 138, 0.85)";
+        ctx.fillRect(-w * 0.16, y - 11, w * 0.32, 7);
+        ctx.fillStyle = "#0D0A21";
         ctx.beginPath();
-        ctx.moveTo(-w * 0.65, y - 14);
-        ctx.quadraticCurveTo(0, y - 24, w * 0.65, y - 14);
-        ctx.lineTo(w * 0.45, y - 21);
-        ctx.quadraticCurveTo(0, y - 29, -w * 0.45, y - 21);
+        ctx.moveTo(-w * 0.68, y - 13);
+        ctx.quadraticCurveTo(0, y - 24, w * 0.68, y - 13);
+        ctx.lineTo(w * 0.46, y - 20);
+        ctx.quadraticCurveTo(0, y - 29, -w * 0.46, y - 20);
         ctx.closePath();
         ctx.fill();
       }
-      ctx.strokeStyle = "#120E29";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#0D0A21";
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(0, -72);
-      ctx.lineTo(0, -92);
+      ctx.moveTo(0, -88);
+      ctx.lineTo(0, -110);
       ctx.stroke();
+      drawLantern(-28, -10, 0.72, t);
+      drawLantern(28, -10, 0.72, t);
       ctx.restore();
     }
 
@@ -256,50 +354,50 @@ export default function SakuraTwilightCanvas() {
       ctx.save();
       ctx.translate(bx, by);
       ctx.scale(s, s);
-      ctx.strokeStyle = "#4A2C2A";
-      ctx.lineWidth = 7;
+      ctx.strokeStyle = "#3B1F1D";
+      ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.arc(0, 26, 56, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.arc(0, 30, 62, Math.PI * 1.16, Math.PI * 1.84);
       ctx.stroke();
 
-      ctx.strokeStyle = "#8C4A3E";
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = "#9A4E40";
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.arc(0, 14, 56, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.arc(0, 17, 62, Math.PI * 1.16, Math.PI * 1.84);
       ctx.stroke();
 
-      [-36, -18, 0, 18, 36].forEach((ox) => {
-        const yOff = Math.sqrt(Math.max(0, 56 * 56 - ox * ox));
+      [-40, -20, 0, 20, 40].forEach((ox) => {
+        const yOff = Math.sqrt(Math.max(0, 62 * 62 - ox * ox));
         ctx.beginPath();
-        ctx.moveTo(ox, 26 - yOff);
-        ctx.lineTo(ox, 12 - yOff);
+        ctx.moveTo(ox, 30 - yOff);
+        ctx.lineTo(ox, 14 - yOff);
         ctx.stroke();
       });
       ctx.restore();
     }
+    function drawPainterlyCanopy(cx: number, cy: number, rx: number, ry: number) {
+      const backGlow = ctx.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx * 1.15);
+      backGlow.addColorStop(0, "rgba(244, 114, 182, 0.42)");
+      backGlow.addColorStop(1, "rgba(244, 114, 182, 0)");
+      ctx.fillStyle = backGlow;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx * 1.15, ry * 1.15, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-    function drawSakuraCanopy(cx: number, cy: number, rx: number, ry: number, seed: number) {
-      const clusters = [
-        [0, 0, 1.0],
-        [-0.55, 0.12, 0.78],
-        [0.58, 0.10, 0.80],
-        [-0.28, -0.35, 0.72],
-        [0.30, -0.32, 0.74],
-        [-0.78, 0.28, 0.55],
-        [0.80, 0.26, 0.58],
-      ];
-      clusters.forEach(([ox, oy, mult], i) => {
-        const gx = cx + ox * rx;
-        const gy = cy + oy * ry;
-        const rad = rx * 0.48 * mult;
-        const grad = ctx.createRadialGradient(gx - rad * 0.2, gy - rad * 0.2, rad * 0.1, gx, gy, rad);
-        grad.addColorStop(0, (i + seed) % 2 === 0 ? "#FBCFE8" : "#F9A8D4");
-        grad.addColorStop(0.65, "#F472B6");
-        grad.addColorStop(1, "rgba(190, 24, 93, 0)");
-        ctx.fillStyle = grad;
+      CANOPY_STIPPLES.forEach((st) => {
+        const px = cx + st.ox * rx;
+        const py = cy + st.oy * ry;
+        const rad = rx * st.r;
+        ctx.fillStyle = st.color;
         ctx.beginPath();
-        ctx.arc(gx, gy, rad, 0, Math.PI * 2);
+        ctx.arc(px, py, rad, 0, Math.PI * 2);
         ctx.fill();
+        if (st.highlight) {
+          ctx.fillStyle = "rgba(255, 250, 253, 0.55)";
+          ctx.beginPath();
+          ctx.arc(px - rad * 0.25, py - rad * 0.25, rad * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+        }
       });
     }
 
@@ -308,45 +406,62 @@ export default function SakuraTwilightCanvas() {
       ctx.translate(bx, by);
       ctx.scale(scale, scale);
 
-      ctx.fillStyle = "#2E1C18";
-      ctx.fillRect(-68, 12, 136, 8);
-      ctx.fillRect(-52, 20, 12, 16);
-      ctx.fillRect(40, 20, 12, 16);
+      const benchGrad = ctx.createLinearGradient(-76, 12, 76, 20);
+      benchGrad.addColorStop(0, "#2B1814");
+      benchGrad.addColorStop(0.5, "#4A2B23");
+      benchGrad.addColorStop(1, "#261511");
+      ctx.fillStyle = benchGrad;
+      ctx.fillRect(-76, 12, 152, 8);
+      ctx.fillRect(-58, 20, 13, 18);
+      ctx.fillRect(45, 20, 13, 18);
 
-      ctx.fillStyle = "#4A2C2A";
+      ctx.fillStyle = "#3E221E";
       ctx.beginPath();
-      ctx.moveTo(-46, -6);
-      ctx.lineTo(46, -6);
-      ctx.lineTo(38, 12);
-      ctx.lineTo(-38, 12);
+      ctx.moveTo(-50, -6);
+      ctx.lineTo(50, -6);
+      ctx.lineTo(40, 12);
+      ctx.lineTo(-40, 12);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = "#4D7C47";
+      const mossGrad = ctx.createLinearGradient(0, -14, 0, -4);
+      mossGrad.addColorStop(0, "#65A34E");
+      mossGrad.addColorStop(1, "#2D4F2E");
+      ctx.fillStyle = mossGrad;
       ctx.beginPath();
-      ctx.ellipse(0, -6, 42, 8, 0, Math.PI, 0);
+      ctx.ellipse(0, -6, 46, 9, 0, Math.PI, 0);
       ctx.fill();
 
-      ctx.strokeStyle = "#3B231E";
       ctx.lineCap = "round";
-      ctx.lineWidth = 13;
+      ctx.strokeStyle = "#2A1714";
+      ctx.lineWidth = 15;
       ctx.beginPath();
       ctx.moveTo(0, -6);
-      ctx.bezierCurveTo(-24, -28, 28, -54, -8, -82);
+      ctx.bezierCurveTo(-28, -30, 32, -56, -8, -88);
       ctx.stroke();
 
-      ctx.lineWidth = 7;
+      ctx.strokeStyle = "#5C3A31";
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
-      ctx.moveTo(-6, -46);
-      ctx.quadraticCurveTo(-36, -58, -54, -74);
-      ctx.moveTo(4, -62);
-      ctx.quadraticCurveTo(38, -72, 56, -86);
-      ctx.moveTo(-8, -82);
-      ctx.quadraticCurveTo(6, -102, 22, -110);
+      ctx.moveTo(-2, -8);
+      ctx.bezierCurveTo(-26, -30, 30, -56, -8, -86);
       ctx.stroke();
 
-      const sway = Math.sin(t * 1.4) * 2.5;
-      drawSakuraCanopy(sway, -104, 76, 42, 1);
+      ctx.strokeStyle = "#2A1714";
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.moveTo(-6, -48);
+      ctx.quadraticCurveTo(-40, -60, -62, -78);
+      ctx.moveTo(4, -64);
+      ctx.quadraticCurveTo(42, -74, 64, -90);
+      ctx.moveTo(-8, -88);
+      ctx.quadraticCurveTo(8, -108, 26, -118);
+      ctx.stroke();
+
+      const sway = Math.sin(t * 1.4) * 2.2;
+      drawPainterlyCanopy(sway, -106, 92, 50);
+      drawLantern(-54 + sway * 0.6, -64, 0.78, t);
+      drawLantern(56 + sway * 0.6, -74, 0.78, t);
       ctx.restore();
     }
 
@@ -354,127 +469,157 @@ export default function SakuraTwilightCanvas() {
       ctx.save();
       ctx.translate(tx, ty);
       ctx.scale(scale, scale);
-      ctx.strokeStyle = "#2B1918";
-      ctx.lineWidth = 10;
+      ctx.strokeStyle = "#241312";
+      ctx.lineWidth = 11;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(0, 10);
-      ctx.quadraticCurveTo(-8, -32, 4, -70);
-      ctx.moveTo(-2, -36);
-      ctx.lineTo(-32, -62);
-      ctx.moveTo(2, -44);
-      ctx.lineTo(34, -68);
+      ctx.moveTo(0, 12);
+      ctx.quadraticCurveTo(-10, -34, 4, -74);
+      ctx.moveTo(-2, -38);
+      ctx.lineTo(-36, -66);
+      ctx.moveTo(2, -46);
+      ctx.lineTo(38, -72);
       ctx.stroke();
-      const sway = Math.sin(t * 1.2 + tx * 0.01) * 3;
-      drawSakuraCanopy(sway, -76, 68, 38, 2);
+      const sway = Math.sin(t * 1.2 + tx * 0.01) * 2.5;
+      drawPainterlyCanopy(sway, -80, 78, 44);
+      drawLantern(-32 + sway * 0.5, -52, 0.72, t);
       ctx.restore();
+    }
+
+    function drawShorelineRocks(waterY: number) {
+      const rocks = [
+        [0.08, 18, 9],
+        [0.12, 13, 7],
+        [0.37, 16, 8],
+        [0.63, 15, 8],
+        [0.85, 20, 10],
+        [0.92, 14, 7],
+      ];
+      rocks.forEach(([rx, rw, rh]) => {
+        const x = width * rx;
+        const y = waterY - 2;
+        ctx.fillStyle = "#1E293B";
+        ctx.beginPath();
+        ctx.ellipse(x, y, rw, rh, 0, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = "#3F6243";
+        ctx.beginPath();
+        ctx.ellipse(x - rw * 0.15, y - rh * 0.45, rw * 0.55, rh * 0.35, 0, Math.PI, 0);
+        ctx.fill();
+      });
     }
 
     function drawTwilightBackdrop(t: number) {
       const waterY = height * 0.54;
 
       const sky = ctx.createLinearGradient(0, 0, 0, waterY);
-      sky.addColorStop(0, "#0B0C24");
-      sky.addColorStop(0.55, "#231A46");
-      sky.addColorStop(1, "#3B2254");
+      sky.addColorStop(0, "#07091E");
+      sky.addColorStop(0.48, "#1A1B4B");
+      sky.addColorStop(0.82, "#311E54");
+      sky.addColorStop(1, "#4A235A");
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, sceneW, waterY);
 
+      ctx.fillStyle = "rgba(196, 181, 253, 0.08)";
+      [
+        [0.22, 0.18, 120, 22],
+        [0.64, 0.15, 150, 26],
+        [0.42, 0.26, 130, 20],
+      ].forEach(([cx, cy, rw, rh]) => {
+        ctx.beginPath();
+        ctx.ellipse(sceneW * cx + Math.sin(t * 0.2) * 12, height * cy, rw, rh, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
       stars.forEach((st) => {
-        const a = 0.35 + Math.sin(t * 2.2 + st.twinkle) * 0.35;
-        ctx.fillStyle = `rgba(255, 248, 240, ${Math.max(0.1, a)})`;
+        const a = 0.3 + Math.sin(t * 2.2 + st.twinkle) * 0.4;
+        ctx.fillStyle = `rgba(255, 250, 245, ${Math.max(0.1, a)})`;
         ctx.beginPath();
         ctx.arc(sceneW * st.rx, height * st.ry, st.r, 0, Math.PI * 2);
         ctx.fill();
       });
 
       const bonsaiX = width * 0.50;
-      const topMoonY = height * 0.14;
-      const topGlow = ctx.createRadialGradient(bonsaiX, topMoonY, 4, bonsaiX, topMoonY, 85);
-      topGlow.addColorStop(0, "rgba(255, 250, 240, 0.92)");
-      topGlow.addColorStop(0.35, "rgba(251, 207, 232, 0.32)");
-      topGlow.addColorStop(1, "rgba(251, 207, 232, 0)");
-      ctx.fillStyle = topGlow;
+      const topMist = ctx.createRadialGradient(bonsaiX, height * 0.26, 8, bonsaiX, height * 0.26, 165);
+      topMist.addColorStop(0, "rgba(253, 242, 248, 0.35)");
+      topMist.addColorStop(0.5, "rgba(244, 114, 182, 0.14)");
+      topMist.addColorStop(1, "rgba(244, 114, 182, 0)");
+      ctx.fillStyle = topMist;
       ctx.beginPath();
-      ctx.arc(bonsaiX, topMoonY, 85, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#FFF9F2";
-      ctx.beginPath();
-      ctx.arc(bonsaiX, topMoonY, 18, 0, Math.PI * 2);
+      ctx.arc(bonsaiX, height * 0.26, 165, 0, Math.PI * 2);
       ctx.fill();
 
-      const sideMoonX = sceneW > width + 80 ? width + (sceneW - width) * 0.62 : sceneW * 0.84;
-      const sideMoonY = height * 0.22;
-      const sideGlow = ctx.createRadialGradient(sideMoonX, sideMoonY, 12, sideMoonX, sideMoonY, 165);
-      sideGlow.addColorStop(0, "rgba(255, 251, 245, 0.96)");
-      sideGlow.addColorStop(0.38, "rgba(186, 230, 253, 0.38)");
-      sideGlow.addColorStop(0.7, "rgba(244, 114, 182, 0.16)");
-      sideGlow.addColorStop(1, "rgba(186, 230, 253, 0)");
-      ctx.fillStyle = sideGlow;
-      ctx.beginPath();
-      ctx.arc(sideMoonX, sideMoonY, 165, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#FFFDF9";
-      ctx.beginPath();
-      ctx.arc(sideMoonX, sideMoonY, 54, 0, Math.PI * 2);
-      ctx.fill();
+      const sideMoonX = sceneW > width + 80 ? width + (sceneW - width) * 0.58 : sceneW * 0.84;
+      const sideMoonY = height * 0.21;
+      drawTexturedMoon(sideMoonX, sideMoonY, 54);
 
-      ctx.fillStyle = "#191538";
+      ctx.fillStyle = "#16153A";
       ctx.beginPath();
       ctx.moveTo(0, waterY);
-      ctx.lineTo(0, height * 0.38);
-      ctx.quadraticCurveTo(sceneW * 0.25, height * 0.27, sceneW * 0.52, height * 0.39);
-      ctx.quadraticCurveTo(sceneW * 0.78, height * 0.28, sceneW, height * 0.37);
+      ctx.lineTo(0, height * 0.36);
+      ctx.quadraticCurveTo(sceneW * 0.24, height * 0.24, sceneW * 0.52, height * 0.37);
+      ctx.quadraticCurveTo(sceneW * 0.78, height * 0.25, sceneW, height * 0.35);
       ctx.lineTo(sceneW, waterY);
       ctx.closePath();
       ctx.fill();
 
-      drawPagoda(width * 0.31, waterY - 16, 0.78);
-      drawPagoda(width * 0.72, waterY - 14, 0.68);
-      if (sceneW > width + 80) {
-        drawPagoda(width + (sceneW - width) * 0.34, waterY - 16, 0.82);
-      }
-
-      const waterGrad = ctx.createLinearGradient(0, waterY, 0, height);
-      waterGrad.addColorStop(0, "#1C1B42");
-      waterGrad.addColorStop(0.45, "#131C3B");
-      waterGrad.addColorStop(1, "#0B1229");
-      ctx.fillStyle = waterGrad;
-      ctx.fillRect(0, waterY, sceneW, height - waterY);
-
-      for (let r = 0; r < 14; r++) {
-        const ry = waterY + 14 + r * 22;
-        const rw = (38 - r * 1.8) + Math.sin(t * 2 + r) * 8;
-        ctx.fillStyle = `rgba(255, 245, 235, ${0.22 - r * 0.012})`;
-        ctx.beginPath();
-        ctx.ellipse(sideMoonX, ry, Math.max(8, rw), 2.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        const bw = (26 - r * 1.2) + Math.cos(t * 2.2 + r) * 6;
-        ctx.fillStyle = `rgba(249, 168, 212, ${0.18 - r * 0.01})`;
-        ctx.beginPath();
-        ctx.ellipse(bonsaiX, ry, Math.max(6, bw), 2.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.fillStyle = "#18292B";
+      ctx.fillStyle = "#10112E";
       ctx.beginPath();
-      ctx.moveTo(0, waterY - 18);
-      ctx.quadraticCurveTo(sceneW * 0.25, waterY + 6, sceneW * 0.5, waterY - 6);
-      ctx.quadraticCurveTo(sceneW * 0.78, waterY - 18, sceneW, waterY + 4);
-      ctx.lineTo(sceneW, waterY + 16);
-      ctx.lineTo(0, waterY + 16);
+      ctx.moveTo(0, waterY);
+      ctx.lineTo(0, height * 0.42);
+      ctx.quadraticCurveTo(sceneW * 0.36, height * 0.35, sceneW * 0.68, height * 0.43);
+      ctx.quadraticCurveTo(sceneW * 0.88, height * 0.37, sceneW, height * 0.42);
+      ctx.lineTo(sceneW, waterY);
       ctx.closePath();
       ctx.fill();
 
-      drawBankSakuraTree(width * 0.15, waterY - 6, 0.88, t);
-      drawArchedBridge(width * 0.80, waterY - 8, 0.85);
-      drawBankSakuraTree(width * 0.88, waterY - 4, 0.82, t);
+      drawPagodaAndPavilion(width * 0.30, waterY - 14, 0.78, t);
+      drawPagodaAndPavilion(width * 0.72, waterY - 12, 0.68, t);
+      if (sceneW > width + 80) {
+        drawPagodaAndPavilion(width + (sceneW - width) * 0.34, waterY - 14, 0.82, t);
+      }
+
+      const waterGrad = ctx.createLinearGradient(0, waterY, 0, height);
+      waterGrad.addColorStop(0, "#1A1B47");
+      waterGrad.addColorStop(0.45, "#111A3B");
+      waterGrad.addColorStop(1, "#090F24");
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(0, waterY, sceneW, height - waterY);
+
+      for (let r = 0; r < 16; r++) {
+        const ry = waterY + 12 + r * 20;
+        const rw = Math.max(10, 48 - r * 2.2 + Math.sin(t * 2 + r) * 9);
+        ctx.fillStyle = `rgba(255, 250, 240, ${0.24 - r * 0.012})`;
+        ctx.beginPath();
+        ctx.ellipse(sideMoonX, ry, rw, 2.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const bw = Math.max(8, 38 - r * 1.6 + Math.cos(t * 2.2 + r) * 7);
+        ctx.fillStyle = `rgba(244, 114, 182, ${0.22 - r * 0.011})`;
+        ctx.beginPath();
+        ctx.ellipse(bonsaiX, ry, bw, 2.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#162629";
+      ctx.beginPath();
+      ctx.moveTo(0, waterY - 16);
+      ctx.quadraticCurveTo(sceneW * 0.25, waterY + 6, sceneW * 0.5, waterY - 6);
+      ctx.quadraticCurveTo(sceneW * 0.78, waterY - 16, sceneW, waterY + 4);
+      ctx.lineTo(sceneW, waterY + 14);
+      ctx.lineTo(0, waterY + 14);
+      ctx.closePath();
+      ctx.fill();
+
+      drawShorelineRocks(waterY);
+      drawBankSakuraTree(width * 0.14, waterY - 6, 0.90, t);
+      drawArchedBridge(width * 0.80, waterY - 8, 0.88);
+      drawBankSakuraTree(width * 0.88, waterY - 4, 0.84, t);
       if (sceneW > width + 80) {
         drawBankSakuraTree(width + (sceneW - width) * 0.22, waterY - 6, 0.90, t);
         drawBankSakuraTree(width + (sceneW - width) * 0.82, waterY - 4, 0.85, t);
       }
-      drawCenterBonsai(bonsaiX, waterY - 8, Math.min(1.05, Math.max(0.75, width / 680)), t);
+      drawCenterBonsai(bonsaiX, waterY - 8, Math.min(1.08, Math.max(0.76, width / 660)), t);
     }
     function resolveLotusColor(idx: number, t: number): string {
       const cfg = themeRef.current;
@@ -498,9 +643,9 @@ export default function SakuraTwilightCanvas() {
       const ly = baseLy + Math.sin(t * 1.6 + l.phase) * 3.2;
 
       if (l.glow > 0.02) {
-        const rad = 52 * l.scale;
+        const rad = 56 * l.scale;
         const aura = ctx.createRadialGradient(lx, ly, 4, lx, ly, rad);
-        aura.addColorStop(0, `rgba(251, 207, 232, ${0.65 * l.glow})`);
+        aura.addColorStop(0, `rgba(251, 207, 232, ${0.72 * l.glow})`);
         aura.addColorStop(1, "rgba(251, 207, 232, 0)");
         ctx.fillStyle = aura;
         ctx.beginPath();
@@ -511,55 +656,66 @@ export default function SakuraTwilightCanvas() {
       const s = l.scale * (1 + l.glow * 0.1);
       ctx.save();
       ctx.translate(lx, ly + 4 * s);
-      ctx.fillStyle = "rgba(8, 12, 28, 0.35)";
+      ctx.fillStyle = "rgba(6, 10, 24, 0.42)";
       ctx.beginPath();
-      ctx.ellipse(0, 4, 24 * s, 10 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 5, 26 * s, 11 * s, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      const padGrad = ctx.createRadialGradient(-4, -2, 2, 0, 0, 23 * s);
-      padGrad.addColorStop(0, "#FBCFE8");
-      padGrad.addColorStop(0.65, "#F472B6");
-      padGrad.addColorStop(1, "#BE185D");
+      const padGrad = ctx.createRadialGradient(-4, -2, 2, 0, 0, 24 * s);
+      padGrad.addColorStop(0, "#FCE7F3");
+      padGrad.addColorStop(0.55, "#F472B6");
+      padGrad.addColorStop(1, "#9D174D");
       ctx.fillStyle = padGrad;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.arc(0, 0, 22 * s, 0.25, Math.PI * 1.92);
+      ctx.arc(0, 0, 23 * s, 0.25, Math.PI * 1.92);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = "rgba(255, 241, 248, 0.55)";
+      ctx.strokeStyle = "rgba(255, 245, 250, 0.65)";
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.restore();
 
       ctx.save();
       ctx.translate(lx, ly);
-      const outerAngles = [-0.85, -0.45, 0, 0.45, 0.85];
+      const outerAngles = [-0.95, -0.55, -0.2, 0.2, 0.55, 0.95];
       outerAngles.forEach((ang) => {
         ctx.save();
         ctx.rotate(ang);
         ctx.beginPath();
-        ctx.ellipse(0, -8 * s, 4.6 * s, 10.5 * s, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, -8.5 * s, 4.4 * s, 11 * s, 0, 0, Math.PI * 2);
         ctx.fillStyle = petalColor;
         ctx.fill();
-        ctx.strokeStyle = "rgba(255, 250, 253, 0.65)";
-        ctx.lineWidth = 0.9;
+        ctx.strokeStyle = "rgba(255, 250, 253, 0.7)";
+        ctx.lineWidth = 0.85;
         ctx.stroke();
         ctx.restore();
       });
 
-      const innerAngles = [-0.32, 0, 0.32];
+      const midAngles = [-0.45, -0.15, 0.15, 0.45];
+      midAngles.forEach((ang) => {
+        ctx.save();
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.ellipse(0, -8 * s, 3.8 * s, 10 * s, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#FBCFE8";
+        ctx.fill();
+        ctx.restore();
+      });
+
+      const innerAngles = [-0.22, 0, 0.22];
       innerAngles.forEach((ang) => {
         ctx.save();
         ctx.rotate(ang);
         ctx.beginPath();
-        ctx.ellipse(0, -7 * s, 3.6 * s, 9 * s, 0, 0, Math.PI * 2);
-        ctx.fillStyle = "#FDF2F8";
+        ctx.ellipse(0, -7.5 * s, 3.2 * s, 9 * s, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#FFF5F9";
         ctx.fill();
         ctx.restore();
       });
 
       ctx.beginPath();
-      ctx.arc(0, -4 * s, 3.2 * s, 0, Math.PI * 2);
+      ctx.arc(0, -4.5 * s, 3.2 * s, 0, Math.PI * 2);
       ctx.fillStyle = "#FBBF24";
       ctx.fill();
       ctx.restore();
@@ -568,9 +724,9 @@ export default function SakuraTwilightCanvas() {
       if (el) {
         const clampedLeft = Math.min(width - 66, Math.max(66, lx));
         el.style.left = `${clampedLeft}px`;
-        el.style.top = `${Math.max(76, ly - 22)}px`;
+        el.style.top = `${Math.max(76, ly - 23)}px`;
         el.style.transform = "translate(-50%, -100%)";
-        el.style.opacity = l.hovered ? "1" : "0.94";
+        el.style.opacity = l.hovered ? "1" : "0.95";
         el.style.display = "block";
       }
     }
@@ -584,6 +740,19 @@ export default function SakuraTwilightCanvas() {
       ctx.clearRect(0, 0, sceneW, height);
       drawTwilightBackdrop(t);
 
+      firefliesRef.current.forEach((ff) => {
+        const fx = ff.x + Math.sin(t * ff.speed + ff.phase) * 18;
+        const fy = ff.y + Math.cos(t * ff.speed * 0.8 + ff.phase) * 10;
+        const pulse = 0.45 + Math.sin(t * 3.2 + ff.phase) * 0.45;
+        const glow = ctx.createRadialGradient(fx, fy, 0.5, fx, fy, ff.r * 5);
+        glow.addColorStop(0, `rgba(254, 249, 195, ${pulse})`);
+        glow.addColorStop(1, "rgba(254, 249, 195, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(fx, fy, ff.r * 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
       const waterY = height * 0.56;
       petalsRef.current.forEach((pt) => {
         pt.x += (pt.vx + Math.sin(t * 1.5 + pt.y * 0.02) * 14) * dt;
@@ -591,7 +760,7 @@ export default function SakuraTwilightCanvas() {
         pt.rot += pt.vrot * dt;
 
         if (pt.y > waterY + ((pt.size * 18) % Math.max(60, height * 0.32))) {
-          ripplesRef.current.push({ x: pt.x, y: pt.y, r: 1.5, maxR: 18, alpha: 0.42 });
+          ripplesRef.current.push({ x: pt.x, y: pt.y, r: 1.5, maxR: 20, alpha: 0.45 });
           pt.y = height * (0.14 + Math.random() * 0.25);
           pt.x = Math.random() * sceneW;
         }

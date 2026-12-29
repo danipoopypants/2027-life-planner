@@ -83,14 +83,16 @@ export default function GardenMeadowCanvas() {
     let width = 0;
     let height = 0;
 
+    let sceneW = 0;
     function resize() {
       const rect = container.getBoundingClientRect();
       dpr = window.devicePixelRatio || 1;
       width = rect.width;
       height = rect.height;
-      canvas.width = Math.max(1, Math.floor(width * dpr));
+      sceneW = typeof window !== "undefined" ? Math.max(width, window.innerWidth) : width;
+      canvas.width = Math.max(1, Math.floor(sceneW * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
-      canvas.style.width = `${width}px`;
+      canvas.style.width = `${sceneW}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
@@ -295,18 +297,18 @@ export default function GardenMeadowCanvas() {
       sky.addColorStop(0, "#B8DCE5");
       sky.addColorStop(1, "#DCEEF2");
       ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, width, height);
+      ctx.fillRect(0, 0, sceneW, height);
 
       ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
       ctx.lineWidth = 6;
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 8; i++) {
         ctx.beginPath();
-        ctx.moveTo(width * (0.08 + i * 0.14), 18 + (i % 3) * 14);
-        ctx.lineTo(width * (0.24 + i * 0.14), 6 + (i % 2) * 12);
+        ctx.moveTo(sceneW * (0.06 + i * 0.12), 18 + (i % 3) * 14);
+        ctx.lineTo(sceneW * (0.18 + i * 0.12), 6 + (i % 2) * 12);
         ctx.stroke();
       }
 
-      // Horizon tree line planted directly on the top hill crest
+      // Horizon tree line planted directly on the top hill crest across full sceneW
       const getTopHillY = (rx: number) => {
         if (rx <= 0.65) {
           const t = rx / 0.65;
@@ -315,20 +317,20 @@ export default function GardenMeadowCanvas() {
         const t = (rx - 0.65) / 0.35;
         return (1 - t) * (1 - t) * (height * 0.23) + 2 * (1 - t) * t * (height * 0.28) + t * t * (height * 0.19);
       };
-      const horizonTrees = [0.06, 0.14, 0.34, 0.42, 0.62, 0.72, 0.91];
+      const horizonTrees = [0.05, 0.12, 0.28, 0.36, 0.52, 0.61, 0.74, 0.84, 0.93];
       horizonTrees.forEach((rx, idx) => {
         const r = 17 + (idx % 2) * 4;
         const hillY = getTopHillY(rx);
-        drawFolkTree(width * rx, hillY - r * 0.65, r, idx % 2 === 0 ? "#7BA05B" : "#568259", "trunk");
+        drawFolkTree(sceneW * rx, hillY - r * 0.65, r, idx % 2 === 0 ? "#7BA05B" : "#568259", "trunk");
       });
 
-      // Rolling folk-art hills
+      // Rolling folk-art hills spanning full viewport width
       ctx.fillStyle = "#A3B86C";
       ctx.beginPath();
       ctx.moveTo(0, height * 0.21);
-      ctx.quadraticCurveTo(width * 0.3, height * 0.12, width * 0.65, height * 0.23);
-      ctx.quadraticCurveTo(width * 0.85, height * 0.28, width, height * 0.19);
-      ctx.lineTo(width, height);
+      ctx.quadraticCurveTo(sceneW * 0.3, height * 0.12, sceneW * 0.65, height * 0.23);
+      ctx.quadraticCurveTo(sceneW * 0.85, height * 0.28, sceneW, height * 0.19);
+      ctx.lineTo(sceneW, height);
       ctx.lineTo(0, height);
       ctx.closePath();
       ctx.fill();
@@ -336,36 +338,40 @@ export default function GardenMeadowCanvas() {
       ctx.fillStyle = "#E4BE58";
       ctx.beginPath();
       ctx.moveTo(0, height * 0.33);
-      ctx.quadraticCurveTo(width * 0.45, height * 0.22, width, height * 0.35);
-      ctx.lineTo(width, height);
+      ctx.quadraticCurveTo(sceneW * 0.45, height * 0.22, sceneW, height * 0.35);
+      ctx.lineTo(sceneW, height);
       ctx.lineTo(0, height);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = "#7BA168";
+      // Define green meadow path & clip grass hatch-strokes strictly inside the green meadow
+      ctx.save();
       ctx.beginPath();
       ctx.moveTo(0, height * 0.43);
-      ctx.quadraticCurveTo(width * 0.28, height * 0.51, width * 0.62, height * 0.41);
-      ctx.quadraticCurveTo(width * 0.85, height * 0.35, width, height * 0.45);
-      ctx.lineTo(width, height);
+      ctx.quadraticCurveTo(sceneW * 0.28, height * 0.51, sceneW * 0.62, height * 0.41);
+      ctx.quadraticCurveTo(sceneW * 0.85, height * 0.35, sceneW, height * 0.45);
+      ctx.lineTo(sceneW, height);
       ctx.lineTo(0, height);
       ctx.closePath();
+      ctx.fillStyle = "#7BA168";
       ctx.fill();
+      ctx.clip();
 
+      // Foreground darker green meadow hill
       ctx.fillStyle = "#54825A";
       ctx.beginPath();
       ctx.moveTo(0, height * 0.66);
-      ctx.quadraticCurveTo(width * 0.5, height * 0.56, width, height * 0.68);
-      ctx.lineTo(width, height);
+      ctx.quadraticCurveTo(sceneW * 0.5, height * 0.56, sceneW, height * 0.68);
+      ctx.lineTo(sceneW, height);
       ctx.lineTo(0, height);
       ctx.closePath();
       ctx.fill();
 
-      // Subtle painterly grass hatch-strokes across the hills
-      ctx.strokeStyle = "rgba(38, 66, 42, 0.22)";
+      // Grass hatch-strokes strictly inside green meadow hills
+      ctx.strokeStyle = "rgba(34, 62, 38, 0.24)";
       ctx.lineWidth = 1.4;
-      for (let gx = 18; gx < width - 12; gx += 26) {
-        for (let gy = Math.floor(height * 0.46); gy < height - 20; gy += 28) {
+      for (let gx = 16; gx < sceneW - 10; gx += 26) {
+        for (let gy = Math.floor(height * 0.37); gy < height - 16; gy += 28) {
           const offset = ((gx + gy) % 13) - 6;
           ctx.beginPath();
           ctx.moveTo(gx + offset, gy);
@@ -373,6 +379,7 @@ export default function GardenMeadowCanvas() {
           ctx.stroke();
         }
       }
+      ctx.restore();
 
       // Cottages, greenhouse, cabbage patch, hen & folk-art trees
       drawCottage(width * 0.22, height * 0.21, 0.52);
@@ -389,6 +396,13 @@ export default function GardenMeadowCanvas() {
       drawFolkTree(width * 0.86, height * 0.76, 34, "#2A6F68", "dots");
       drawFruitTree(width * 0.72, height * 0.81, 31);
       drawFolkTree(width * 0.13, height * 0.83, 32, "#8EB15C", "vein");
+      if (sceneW > width + 80) {
+        drawCottage(width + (sceneW - width) * 0.52, height * 0.25, 0.58);
+        drawFolkTree(width + (sceneW - width) * 0.25, height * 0.52, 32, "#5E8B63", "vein");
+        drawFruitTree(width + (sceneW - width) * 0.72, height * 0.49, 29);
+        drawFolkTree(width + (sceneW - width) * 0.45, height * 0.78, 35, "#2A6F68", "dots");
+        drawFolkTree(width + (sceneW - width) * 0.82, height * 0.81, 31, "#8EB15C", "vein");
+      }
     }
     function resolveFlowerColor(idx: number, t: number): string {
       const cfg = themeRef.current;
@@ -503,7 +517,7 @@ export default function GardenMeadowCanvas() {
       lastFrameRef.current = now;
       const t = now * 0.001;
 
-      ctx.clearRect(0, 0, width, height);
+      ctx.clearRect(0, 0, sceneW, height);
       drawMeadowBackdrop();
 
       pollenRef.current.forEach((pt) => {

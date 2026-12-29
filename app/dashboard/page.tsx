@@ -34,7 +34,7 @@ export default function DashboardPage() {
   }, [mobileSheetOpen]);
 
   return (
-    <div className="relative h-[100dvh] md:min-h-screen w-full overflow-hidden bg-[#06242B] text-white flex flex-col md:flex-row">
+    <div className={`relative h-[100dvh] md:min-h-screen w-full overflow-hidden text-white flex flex-col md:flex-row ${activeTheme === "garden" ? "bg-[#7BA168]" : "bg-[#06242B]"}`}>
       {/* Full-Bleed Theme Background */}
       {activeTheme === "koi-pond" ? (
         <>
@@ -51,7 +51,7 @@ export default function DashboardPage() {
       ) : null}
 
       {/* Primary Interactive Pond / Garden (Full Screen on Mobile, Left Pane on iPad/Desktop) */}
-      <div className="relative z-10 flex-1 h-[100dvh] md:h-screen overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]">
+      <div className="flex-1 h-[100dvh] md:h-screen overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]">
         {activeTheme === "garden" ? <GardenMeadowCanvas /> : <KoiPondCanvas />}
         <PondStickers />
         <KoiColorCustomizer />

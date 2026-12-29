@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
+import SakuraTwilightCanvas from "./SakuraTwilightCanvas";
 import { AudioProvider } from "./AudioContext";
 import { AppThemeId, loadActiveTheme } from "@/lib/appThemes";
 
@@ -33,7 +34,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <div className="relative flex flex-col min-h-screen w-full overflow-x-hidden text-white bg-transparent">
         {!hideSidebar && (
           <div className="fixed inset-0 -z-10">
-            {activeTheme === "garden" ? (
+            {activeTheme === "sakura" ? (
+              <div className="w-full h-full relative overflow-hidden bg-[#090F24]">
+                <SakuraTwilightCanvas backgroundOnly />
+                <div className="fixed inset-0 bg-[#0A091E]/30 pointer-events-none" />
+              </div>
+            ) : activeTheme === "garden" ? (
               <div className="w-full h-full relative overflow-hidden bg-[#B8DCE5]">
                 <svg
                   viewBox="0 0 1440 900"

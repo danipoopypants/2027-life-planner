@@ -217,19 +217,26 @@ export default function BubbleCalendar({ expanded = false }: { expanded?: boolea
               ) : activeTheme === "sakura" ? (
                 <svg viewBox="0 0 40 40" className="absolute inset-0 w-full h-full pointer-events-none">
                   <defs>
-                    <radialGradient id={`sakura-grad-${d}`} cx="35%" cy="35%" r="70%">
-                      <stop offset="0%" stopColor={isToday ? "#FDF2F8" : "#FBCFE8"} stopOpacity="0.95" />
-                      <stop offset="60%" stopColor={isToday ? "#F472B6" : "#EC4899"} stopOpacity="0.82" />
-                      <stop offset="100%" stopColor="#9D174D" stopOpacity="0.88" />
+                    <radialGradient id={`lilypad-grad-${d}`} cx="38%" cy="35%" r="68%">
+                      <stop offset="0%" stopColor={isToday ? "#86EFAC" : "#4ADE80"} stopOpacity="0.94" />
+                      <stop offset="60%" stopColor={isToday ? "#22C55E" : "#16A34A"} stopOpacity="0.88" />
+                      <stop offset="100%" stopColor="#14532D" stopOpacity="0.94" />
                     </radialGradient>
                   </defs>
-                  <circle
-                    cx="20"
-                    cy="20"
-                    r="17.5"
-                    fill={`url(#sakura-grad-${d})`}
-                    stroke={isToday ? "#FDE047" : "rgba(253, 242, 248, 0.72)"}
+                  {/* Notched green lily pad silhouette */}
+                  <path
+                    d="M 20 20 L 34.5 11 A 17 17 0 1 0 36.8 18.5 Z"
+                    fill={`url(#lilypad-grad-${d})`}
+                    stroke={isToday ? "#FDE047" : "rgba(187, 247, 208, 0.75)"}
                     strokeWidth={isToday ? "1.8" : "1.1"}
+                    strokeLinejoin="round"
+                  />
+                  {/* Delicate lily pad radial veins */}
+                  <path
+                    d="M 20 20 L 9 11 M 20 20 L 7 23 M 20 20 L 17 34 M 20 20 L 29 31"
+                    stroke="rgba(220, 252, 231, 0.45)"
+                    strokeWidth="0.9"
+                    strokeLinecap="round"
                   />
                 </svg>
               ) : (

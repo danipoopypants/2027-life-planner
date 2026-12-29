@@ -70,7 +70,7 @@ const PIXEL_CLUSTERS = Array.from({ length: 160 }, (_, idx) => {
   };
 });
 
-export default function SakuraTwilightCanvas() {
+export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backgroundOnly?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -550,6 +550,7 @@ export default function SakuraTwilightCanvas() {
     }
 
     function drawPixelLotus(l: LotusNode, t: number, dt: number) {
+      if (backgroundOnly) return;
       const petalColor = resolveLotusColor(l.i, t);
       const dotEl = dotRefs.current[l.i];
       if (dotEl) {
@@ -568,40 +569,95 @@ export default function SakuraTwilightCanvas() {
       const lx = Math.round(screenLx * scaleX);
       const ly = Math.round(screenLy * scaleY);
 
-      // Soft pixel glow halo on hover
       if (l.glow > 0.05) {
-        ctx.fillStyle = `rgba(251, 207, 232, ${0.32 * l.glow})`;
+        ctx.fillStyle = `rgba(251, 207, 232, ${0.34 * l.glow})`;
         ctx.beginPath();
-        ctx.arc(lx, ly, 16, 0, Math.PI * 2);
+        ctx.arc(lx, ly - 2, 18, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Pink pixel-art lily pad floating on water
-      ctx.fillStyle = "rgba(4, 8, 20, 0.45)";
-      ctx.fillRect(lx - 10, ly + 3, 20, 3);
-      ctx.fillStyle = "#DB2777";
-      ctx.fillRect(lx - 10, ly + 1, 20, 3);
-      ctx.fillStyle = "#F472B6";
-      ctx.fillRect(lx - 8, ly, 16, 3);
-      ctx.fillStyle = "#FBCFE8";
-      ctx.fillRect(lx - 5, ly, 8, 1);
+      // Rich emerald-green lily pad with V-notch & sunlit rim
+      ctx.fillStyle = "rgba(3, 7, 18, 0.5)";
+      ctx.beginPath();
+      ctx.ellipse(lx, ly + 4, 13, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Layered pixel Chinese lotus petals
-      ctx.fillStyle = petalColor;
-      ctx.fillRect(lx - 7, ly - 3, 14, 3);
-      ctx.fillRect(lx - 5, ly - 6, 10, 3);
+      ctx.fillStyle = "#14532D";
+      ctx.beginPath();
+      ctx.moveTo(lx, ly + 2);
+      ctx.ellipse(lx, ly + 2, 13, 5, 0, 0.25, Math.PI * 1.9);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#22C55E";
+      ctx.beginPath();
+      ctx.moveTo(lx, ly + 1);
+      ctx.ellipse(lx, ly + 1, 11.5, 4.2, 0, 0.25, Math.PI * 1.9);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#86EFAC";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(lx - 7, ly + 1);
+      ctx.lineTo(lx + 6, ly + 1);
+      ctx.stroke();
+
+      // Detailed sculpted multi-petal Chinese Lotus blossom
+      // 1. Wide outer cupped petals
+      const outerPetals = [
+        [-9, -1, -0.65, 5.5, 2.4],
+        [9, -1, 0.65, 5.5, 2.4],
+        [-6, -3, -0.4, 5.2, 2.5],
+        [6, -3, 0.4, 5.2, 2.5],
+      ];
+      outerPetals.forEach(([ox, oy, rot, rxP, ryP]) => {
+        ctx.save();
+        ctx.translate(lx + ox, ly + oy);
+        ctx.rotate(rot);
+        ctx.fillStyle = petalColor;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rxP, ryP, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // 2. Mid-layer upright pointed lotus petals
+      const midPetals = [
+        [-4.2, -4.5, -0.28, 2.4, 5.2],
+        [4.2, -4.5, 0.28, 2.4, 5.2],
+        [0, -5.2, 0, 2.6, 5.8],
+      ];
+      midPetals.forEach(([ox, oy, rot, rxP, ryP]) => {
+        ctx.save();
+        ctx.translate(lx + ox, ly + oy);
+        ctx.rotate(rot);
+        ctx.fillStyle = "#FBCFE8";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rxP, ryP, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = petalColor;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 3. Inner luminous crown petals & golden stamen center
       ctx.fillStyle = "#FFF5F9";
-      ctx.fillRect(lx - 3, ly - 8, 6, 4);
-      // Golden center
+      ctx.beginPath();
+      ctx.ellipse(lx - 1.8, ly - 5.5, 1.8, 4.4, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(lx + 1.8, ly - 5.5, 1.8, 4.4, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = "#FBBF24";
-      ctx.fillRect(lx - 1, ly - 5, 2, 2);
+      ctx.fillRect(lx - 1.5, ly - 6.5, 3, 2);
 
       // Position route badge right above the floating lotus
       const el = badgeRefs.current[l.i];
       if (el) {
         const clampedLeft = Math.min(width - 66, Math.max(66, screenLx));
         el.style.left = `${clampedLeft}px`;
-        el.style.top = `${Math.max(76, screenLy - 20)}px`;
+        el.style.top = `${Math.max(76, screenLy - 22)}px`;
         el.style.transform = "translate(-50%, -100%)";
         el.style.opacity = l.hovered ? "1" : "0.95";
         el.style.display = "block";
@@ -687,6 +743,7 @@ export default function SakuraTwilightCanvas() {
         style={{ imageRendering: "pixelated" }}
         className="fixed inset-0 w-full h-full block z-0 pointer-events-none"
       />
+      {!backgroundOnly && (
       <div className="absolute inset-0 w-full h-full pointer-events-auto">
         {ROUTES.map((route, i) => {
           const active = pathname === route.href;
@@ -713,6 +770,7 @@ export default function SakuraTwilightCanvas() {
           );
         })}
       </div>
+      )}
     </div>
   );
 }

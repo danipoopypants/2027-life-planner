@@ -121,7 +121,7 @@ export default function DashboardPage() {
           background:
             "linear-gradient(165deg, rgba(225, 245, 255, 0.24) 0%, rgba(12, 54, 64, 0.78) 100%)",
         }}
-        className={`md:hidden fixed inset-x-0 bottom-0 z-40 h-[84dvh] rounded-t-3xl border-t border-cyan-100/40 backdrop-blur-2xl shadow-[0_-14px_40px_rgba(4,24,32,0.55)] flex flex-col transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`md:hidden fixed inset-x-0 bottom-0 z-40 h-[84dvh] rounded-t-3xl  border-cyan-100/40 backdrop-blur-2xl shadow-[0_-14px_40px_rgba(4,24,32,0.55)] flex flex-col transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           mobileSheetOpen ? "translate-y-0 pointer-events-auto" : "translate-y-full pointer-events-none"
         }`}
       >

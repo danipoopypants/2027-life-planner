@@ -60,6 +60,7 @@ export default function GardenMeadowCanvas() {
   const hoveredRef = useRef<number | null>(null);
   const moveModeRef = useRef<boolean>(false);
   const draggingIdxRef = useRef<number | null>(null);
+  const moveHoverIdxRef = useRef<number | null>(null);
   const draggedMovedRef = useRef<boolean>(false);
   const selectedRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -159,6 +160,29 @@ export default function GardenMeadowCanvas() {
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (moveModeRef.current && draggingIdxRef.current === null) {
+        const rect = container.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const padX = Math.min(72, rect.width * 0.18);
+        let found: number | null = null;
+        let bestDist = 46;
+        blossomsRef.current.forEach((b, idx) => {
+          const rx = Math.min(rect.width - padX, Math.max(padX, rect.width * b.rx));
+          const ry = Math.min(rect.height - 125, Math.max(115, rect.height * b.ry)) - b.stemH * 0.5;
+          const d = Math.hypot(px - rx, py - ry);
+          if (d < bestDist) {
+            bestDist = d;
+            found = idx;
+          }
+        });
+        moveHoverIdxRef.current = found;
+        container.style.cursor = found !== null ? "grab" : "";
+      } else if (draggingIdxRef.current !== null) {
+        container.style.cursor = "grabbing";
+      } else {
+        container.style.cursor = "";
+      }
       if (draggingIdxRef.current === null) return;
       const rect = container.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
@@ -831,16 +855,7 @@ export default function GardenMeadowCanvas() {
         ctx.fill();
       }
 
-      if (moveModeRef.current) {
-        ctx.save();
-        ctx.strokeStyle = "rgba(255, 252, 235, 0.85)";
-        ctx.lineWidth = 1.6;
-        ctx.setLineDash([4, 3]);
-        ctx.beginPath();
-        ctx.arc(headX, headY, 21 * b.scale, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
+
 
       const bloomScale = b.scale * (1 + b.glow * 0.14);
       ctx.save();
@@ -905,7 +920,7 @@ export default function GardenMeadowCanvas() {
       });
 
       blossomsRef.current.forEach((b) => {
-        b.hovered = hoveredRef.current === b.i || selectedRef.current === b.i;
+        b.hovered = hoveredRef.current === b.i || selectedRef.current === b.i || (moveModeRef.current && (moveHoverIdxRef.current === b.i || draggingIdxRef.current === b.i));
         drawRootedBlossom(b, t, dt);
       });
 

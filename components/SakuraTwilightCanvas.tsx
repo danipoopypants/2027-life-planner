@@ -1055,9 +1055,36 @@ function mix(a: string, b: string, k: number) {
   return "#" + [0, 1, 2].map((i) => Math.round(n(a, i) + (n(b, i) - n(a, i)) * k).toString(16).padStart(2, "0")).join("");
 }
 
+function toHex6(color: string | null): string | null {
+  if (!color) return null;
+  const c = color.trim();
+  if (/^#[0-9a-f]{6}$/i.test(c)) return c;
+  const rgb = c.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgb) {
+    return "#" + [rgb[1], rgb[2], rgb[3]]
+      .map((n) => Math.min(255, Math.max(0, Number(n))).toString(16).padStart(2, "0"))
+      .join("");
+  }
+  const hsl = c.match(/^hsla?\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%/i);
+  if (hsl) {
+    const h = ((Number(hsl[1]) % 360) + 360) % 360;
+    const sat = Number(hsl[2]) / 100;
+    const lig = Number(hsl[3]) / 100;
+    const a = sat * Math.min(lig, 1 - lig);
+    const f = (n: number) => {
+      const k = (n + h / 30) % 12;
+      const val = lig - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+      return Math.round(255 * val).toString(16).padStart(2, "0");
+    };
+    return `#${f(0)}${f(8)}${f(4)}`;
+  }
+  return null;
+}
+
 function makeLotus(frame: number, color: string | null) {
-  const petals = color && /^#[0-9a-f]{6}$/i.test(color)
-    ? [mix(color, "#24103A", 0.55), mix(color, "#3A1A52", 0.28), color, mix(color, "#FFFFFF", 0.3), mix(color, "#FFFFFF", 0.75)]
+  const hex = toHex6(color);
+  const petals = hex
+    ? [mix(hex, "#24103A", 0.55), mix(hex, "#3A1A52", 0.28), hex, mix(hex, "#FFFFFF", 0.3), mix(hex, "#FFFFFF", 0.75)]
     : PETAL_PINKS;
   const [img, c] = makeCanvas(60, 42);
   LOTUS_FRAMES[frame].forEach((row, y) => {

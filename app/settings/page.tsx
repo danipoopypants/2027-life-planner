@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSupabaseClient } from "@/lib/supabase/client";
-import { Check, Fish, KeyRound, LogOut, Mail, RotateCcw, User } from "lucide-react";
+import { Calendar, Check, Fish, KeyRound, LogOut, Mail, RotateCcw, User } from "lucide-react";
 import { DEFAULT_KOI_THEME, saveKoiTheme } from "@/lib/koiTheme";
 
 export default function SettingsPage() {
@@ -21,6 +21,18 @@ export default function SettingsPage() {
   const [passMsg, setPassMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const [koiResetDone, setKoiResetDone] = useState(false);
+  const [weekStart, setWeekStart] = useState<number>(0);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("planner2027_week_start");
+    if (saved !== null) setWeekStart(Number(saved));
+  }, []);
+
+  function handleSelectWeekStart(day: number) {
+    setWeekStart(day);
+    window.localStorage.setItem("planner2027_week_start", String(day));
+    window.dispatchEvent(new CustomEvent("weekstart:updated", { detail: day }));
+  }
 
   useEffect(() => {
     if (!supabase) return;
@@ -177,6 +189,40 @@ export default function SettingsPage() {
             {passMsg.text}
           </p>
         )}
+      </section>
+
+      {/* Calendar & Tracker Week Start Preference */}
+      <section className="rounded-3xl bg-[#07262C]/80 backdrop-blur-xl border border-cyan-200/20 p-6 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-2xl bg-white/10 border border-cyan-100/25 flex items-center justify-center text-cyan-100">
+            <Calendar className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold text-amber-50">Start of Week</h2>
+            <p className="text-[11px] text-cyan-200/65">Choose which day begins your 7-day calorie &amp; weekly history.</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 rounded-full bg-white/10 border border-cyan-100/20 p-1 self-start sm:self-auto">
+          {[
+            { label: "Sunday", val: 0 },
+            { label: "Monday", val: 1 },
+            { label: "Saturday", val: 6 },
+          ].map((opt) => (
+            <button
+              key={opt.val}
+              type="button"
+              onClick={() => handleSelectWeekStart(opt.val)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                weekStart === opt.val
+                  ? "bg-white text-[#183830] shadow"
+                  : "text-cyan-100/80 hover:text-white"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </section>
 
       {/* Pond Reset & Session Actions */}

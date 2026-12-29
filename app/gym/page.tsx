@@ -19,23 +19,39 @@ export default function GymPage() {
   const [mealName, setMealName] = useState("");
   const [mealCalories, setMealCalories] = useState("");
   const [hoveredBar, setHoveredBar] = useState<number | null>(null);
+  const [weekStart, setWeekStart] = useState<number>(0);
 
   useEffect(() => {
     setSelectedDate((prev) => prev || new Date().toISOString().split("T")[0]);
+    const saved = window.localStorage.getItem("planner2027_week_start");
+    if (saved !== null) setWeekStart(Number(saved));
+    const onWeekStart = (e: Event) => {
+      const custom = e as CustomEvent<number>;
+      if (typeof custom.detail === "number") setWeekStart(custom.detail);
+    };
+    window.addEventListener("weekstart:updated", onWeekStart);
+    return () => window.removeEventListener("weekstart:updated", onWeekStart);
   }, []);
 
   useEffect(() => {
     if (!supabase || !selectedDate) return;
     loadCalorieData();
-  }, [supabase, selectedDate]);
+  }, [supabase, selectedDate, weekStart]);
 
-  function getLast7Dates(endDateStr: string) {
+  function getLast7Dates(anchorDateStr: string) {
     const dates: string[] = [];
-    const base = new Date(endDateStr + "T00:00:00");
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(base);
-      d.setDate(base.getDate() - i);
-      dates.push(d.toISOString().split("T")[0]);
+    const base = new Date(anchorDateStr + "T00:00:00");
+    const currentDow = base.getDay();
+    const diff = (currentDow - weekStart + 7) % 7;
+    const start = new Date(base);
+    start.setDate(base.getDate() - diff);
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      dates.push(`${y}-${m}-${day}`);
     }
     return dates;
   }

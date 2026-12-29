@@ -187,3 +187,18 @@ html[data-theme="garden"] aside nav button:not(.bg-white):not([class~="bg-white"
   ) !important;
   border-color: rgba(250, 244, 224, 0.45) !important;
 }
+
+
+/* === Remove Rectangular Corners Behind Sidebar Stadium Pills === */
+html[data-theme="garden"] aside nav ul,
+html[data-theme="garden"] aside nav li {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme="garden"] aside nav a,
+html[data-theme="garden"] aside nav button {
+  border-radius: 9999px !important;
+}

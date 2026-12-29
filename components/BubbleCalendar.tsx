@@ -214,6 +214,24 @@ export default function BubbleCalendar({ expanded = false }: { expanded?: boolea
                     strokeLinecap="round"
                   />
                 </svg>
+              ) : activeTheme === "sakura" ? (
+                <svg viewBox="0 0 40 40" className="absolute inset-0 w-full h-full pointer-events-none">
+                  <defs>
+                    <radialGradient id={`sakura-grad-${d}`} cx="35%" cy="35%" r="70%">
+                      <stop offset="0%" stopColor={isToday ? "#FDF2F8" : "#FBCFE8"} stopOpacity="0.95" />
+                      <stop offset="60%" stopColor={isToday ? "#F472B6" : "#EC4899"} stopOpacity="0.82" />
+                      <stop offset="100%" stopColor="#9D174D" stopOpacity="0.88" />
+                    </radialGradient>
+                  </defs>
+                  <circle
+                    cx="20"
+                    cy="20"
+                    r="17.5"
+                    fill={`url(#sakura-grad-${d})`}
+                    stroke={isToday ? "#FDE047" : "rgba(253, 242, 248, 0.72)"}
+                    strokeWidth={isToday ? "1.8" : "1.1"}
+                  />
+                </svg>
               ) : (
               <svg viewBox="0 0 40 40" className="absolute inset-0 w-full h-full pointer-events-none">
                 <defs>

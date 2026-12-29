@@ -65,7 +65,7 @@ export default function KoiColorCustomizer() {
           <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
             <div className="flex items-center gap-2">
               <Fish className="w-4 h-4 text-amber-200" />
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-50">{activeTheme === "garden" ? "Flower Colours" : "Koi Fish Colours"}</h3>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-50">{activeTheme === "garden" ? "Flower Colours" : activeTheme === "sakura" ? "Lotus Colours" : "Koi Fish Colours"}</h3>
             </div>
             <div className="flex items-center gap-1.5">
               <button
@@ -93,7 +93,7 @@ export default function KoiColorCustomizer() {
                 { id: "single", label: "Custom / Preset" },
                 { id: "rainbow", label: "Rainbow" },
                 { id: "rotation", label: "Rotation" },
-                { id: "individual", label: activeTheme === "garden" ? "Each Flower" : "Each Fish" },
+                { id: "individual", label: activeTheme === "garden" ? "Each Flower" : activeTheme === "sakura" ? "Each Lotus" : "Each Fish" },
               ] as { id: KoiColorMode; label: string }[]
             ).map((tab) => (
               <button
@@ -244,11 +244,11 @@ export default function KoiColorCustomizer() {
           onClick={() => setOpen((v) => !v)}
           className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-white hover:bg-sky-50 text-[#183830] text-xs font-semibold shadow-xl border border-white transition cursor-pointer"
         >
-          {activeTheme === "garden" ? <Flower2 className="w-4 h-4 text-[#183830]" /> : <Fish className="w-4 h-4 text-[#183830]" />}
-          <span>{activeTheme === "garden" ? "Change Flower Colour" : "Change Fish Colour"}</span>
+          {(activeTheme === "garden" || activeTheme === "sakura") ? <Flower2 className="w-4 h-4 text-[#183830]" /> : <Fish className="w-4 h-4 text-[#183830]" />}
+          <span>{activeTheme === "garden" ? "Change Flower Colour" : activeTheme === "sakura" ? "Change Lotus Colour" : "Change Fish Colour"}</span>
         </button>
 
-        {activeTheme === "garden" && (
+        {(activeTheme === "garden" || activeTheme === "sakura") && (
           <button
             type="button"
             onClick={() => {
@@ -264,7 +264,7 @@ export default function KoiColorCustomizer() {
             }`}
           >
             <Move className="w-3.5 h-3.5" />
-            <span>{moveFlowers ? "Done Moving" : "Move Flowers"}</span>
+            <span>{moveFlowers ? "Done Moving" : activeTheme === "sakura" ? "Move Lotuses" : "Move Flowers"}</span>
           </button>
         )}
       </div>

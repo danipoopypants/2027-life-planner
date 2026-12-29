@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import ThemeSwitcher from "./ThemeSwitcher";
-import { Fish, Palette, Plus, RotateCcw, Settings, Sparkles, X } from "lucide-react";
+import { Fish, Flower2, Palette, Plus, RotateCcw, Settings, Sparkles, X } from "lucide-react";
+import { AppThemeId, loadActiveTheme } from "@/lib/appThemes";
 import {
   DEFAULT_KOI_ORANGE,
   DEFAULT_KOI_THEME,
@@ -19,9 +20,17 @@ export default function KoiColorCustomizer() {
   const [open, setOpen] = useState(false);
   const [cfg, setCfg] = useState<KoiThemeConfig>(DEFAULT_KOI_THEME);
   const [rotPick, setRotPick] = useState("#F472B6");
+  const [activeTheme, setActiveTheme] = useState<AppThemeId>("koi-pond");
 
   useEffect(() => {
     setCfg(loadKoiTheme());
+    setActiveTheme(loadActiveTheme());
+    const onTheme = (e: Event) => {
+      const custom = e as CustomEvent<AppThemeId>;
+      if (custom.detail) setActiveTheme(custom.detail);
+    };
+    window.addEventListener("app:theme-updated", onTheme);
+    return () => window.removeEventListener("app:theme-updated", onTheme);
   }, []);
 
   function updateConfig(next: KoiThemeConfig) {
@@ -55,7 +64,7 @@ export default function KoiColorCustomizer() {
           <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
             <div className="flex items-center gap-2">
               <Fish className="w-4 h-4 text-amber-200" />
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-50">Koi Fish Colours</h3>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-50">{activeTheme === "garden" ? "Flower Colours" : "Koi Fish Colours"}</h3>
             </div>
             <div className="flex items-center gap-1.5">
               <button

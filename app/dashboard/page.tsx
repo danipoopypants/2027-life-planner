@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import KoiPondCanvas from "@/components/KoiPondCanvas";
+import GardenMeadowCanvas from "@/components/GardenMeadowCanvas";
+import { AppThemeId, loadActiveTheme } from "@/lib/appThemes";
 import CommandCenter from "@/components/CommandCenter";
 import PondStickers from "@/components/PondStickers";
 import KoiColorCustomizer from "@/components/KoiColorCustomizer";
@@ -10,6 +12,17 @@ import { ChevronDown, ChevronUp, PanelRightClose, PanelRightOpen } from "lucide-
 export default function DashboardPage() {
   const [panelOpen, setPanelOpen] = useState(true);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [activeTheme, setActiveTheme] = useState<AppThemeId>("koi-pond");
+
+  useEffect(() => {
+    setActiveTheme(loadActiveTheme());
+    const onTheme = (e: Event) => {
+      const custom = e as CustomEvent<AppThemeId>;
+      if (custom.detail) setActiveTheme(custom.detail);
+    };
+    window.addEventListener("app:theme-updated", onTheme);
+    return () => window.removeEventListener("app:theme-updated", onTheme);
+  }, []);
 
   // Lock body scroll on mobile when bottom sheet is open
   useEffect(() => {
@@ -22,20 +35,29 @@ export default function DashboardPage() {
 
   return (
     <div className="relative h-[100dvh] md:min-h-screen w-full overflow-hidden bg-[#06242B] text-white flex flex-col md:flex-row">
-      {/* Full-Bleed Koi Pond Video Across the Entire Screen */}
-      <video
-        src="/moodboard/koi-pond-loop.mp4"
-        autoPlay
-        loop
-        muted
-        playsInline
-        className="fixed inset-0 w-full h-full object-cover opacity-90 pointer-events-none z-0"
-      />
-      <div className="fixed inset-0 bg-gradient-to-t from-[#062329]/35 via-transparent to-[#062329]/15 pointer-events-none z-0" />
+      {/* Full-Bleed Theme Background */}
+      {activeTheme === "koi-pond" ? (
+        <>
+          <video
+            src="/moodboard/koi-pond-loop.mp4"
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="fixed inset-0 w-full h-full object-cover opacity-90 pointer-events-none z-0"
+          />
+          <div className="fixed inset-0 bg-gradient-to-t from-[#062329]/35 via-transparent to-[#062329]/15 pointer-events-none z-0" />
+        </>
+      ) : (
+        <div
+          style={{ background: "linear-gradient(180deg, #C7E3EA 0%, #8BB174 45%, #3E6648 100%)" }}
+          className="fixed inset-0 pointer-events-none z-0"
+        />
+      )}
 
-      {/* Primary Interactive Koi Pond (Full Screen on Mobile, Left Pane on iPad/Desktop) */}
+      {/* Primary Interactive Pond / Garden (Full Screen on Mobile, Left Pane on iPad/Desktop) */}
       <div className="relative z-10 flex-1 h-[100dvh] md:h-screen overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]">
-        <KoiPondCanvas />
+        {activeTheme === "garden" ? <GardenMeadowCanvas /> : <KoiPondCanvas />}
         <PondStickers />
         <KoiColorCustomizer />
       </div>

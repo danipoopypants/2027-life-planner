@@ -1,4 +1,4 @@
-export type AppThemeId = "koi-pond" | string;
+export type AppThemeId = "koi-pond" | "garden" | string;
 
 export interface AppThemeDefinition {
   id: AppThemeId;
@@ -21,6 +21,15 @@ export const APP_THEMES: AppThemeDefinition[] = [
     swatchAccent: "#183830",
     videoSrc: "/moodboard/koi-pond-loop.mp4",
     bgGradient: "linear-gradient(135deg, #09323B 0%, #0F4C58 50%, #0A3A44 100%)",
+  },
+  {
+    id: "garden",
+    name: "Garden Meadow",
+    tagline: "Storybook cottage hills, sage trees & drifting blossoms",
+    swatchPrimary: "#587D52",
+    swatchSecondary: "#E9C46A",
+    swatchAccent: "#233827",
+    bgGradient: "linear-gradient(180deg, #C7E3EA 0%, #8BB174 45%, #3E6648 100%)",
   },
 ];
 

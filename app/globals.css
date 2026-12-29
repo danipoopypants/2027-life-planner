@@ -98,3 +98,32 @@ a.bg-white svg,
 body, button, input, textarea, select {
   font-family: var(--font-calligraphy), sans-serif !important;
 }
+
+
+/* === Garden Meadow Theme Overrides === */
+html[data-theme="garden"] [class*="bg-[#07262C]"],
+html[data-theme="garden"] [class*="bg-[#072930]"],
+html[data-theme="garden"] [class*="bg-[#0B3942]"] {
+  background: linear-gradient(
+    135deg,
+    rgba(252, 249, 238, 0.24) 0%,
+    rgba(198, 224, 180, 0.16) 100%
+  ) !important;
+  backdrop-filter: blur(22px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(135%) !important;
+  border-color: rgba(250, 245, 228, 0.42) !important;
+  box-shadow:
+    0 12px 36px rgba(24, 42, 26, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+}
+
+html[data-theme="garden"] button.bg-white,
+html[data-theme="garden"] a.bg-white,
+html[data-theme="garden"] [class~="bg-white"] {
+  color: #233827 !important;
+}
+html[data-theme="garden"] button.bg-white svg,
+html[data-theme="garden"] a.bg-white svg,
+html[data-theme="garden"] [class~="bg-white"] svg {
+  color: #233827 !important;
+}

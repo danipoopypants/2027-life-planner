@@ -552,31 +552,36 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
     // 32x25 exact pixel-art lotus on green lily pad sprite
     // . = transparent, O = dark outline, L = light petal, M = mid petal (customizable), D = deep shade,
     // Y = golden stamen, R = coral stamen tip, K = dark pad outline, G = emerald pad, H = bright pad highlight
+    // 40x28 exact pixel-art replica of reference lotus on split emerald lily pad
+    // O = dark magenta-brown outline, L = pale blossom highlight, M = mid pink petal (customizable),
+    // D = deep rose petal fold, Y = bright yellow stamen, R = orange-red stamen tip,
+    // K = dark forest pad outline, G = emerald lily pad, H = lime pad highlight
     const LOTUS_SPRITE = [
-      "...............OO...............",
-      ".........OO...OLLO...OO.........",
-      "........OLLO.OLLLLOOLLO.........",
-      "....OO..OLLO.OLLYYLLOLLO..OO....",
-      "...OLLO.OLLMOOYRYYROOMLLO.OLLO..",
-      "..OLLMOOLLMMOYYRMRYYOOMLLOOLLMO.",
-      ".OLLMOOLLMMMOYMMLMMYOOMMMLLOOLLMO",
-      ".OLLMOOLLMMMOYMMLLMMYOOMMMLLOOLLMO",
-      "OLLMOOLLMMMMOOMMLLMMOOMMMMLLOOLLMO",
-      "OLLMOOLLMMMMDOOMLLMOODMMMMLLOOLLMO",
-      "OLLMOOLLMMMDDDOOMMOODDDMMMLLOOLLMO",
-      "OLLMOOLLMMMDDDDOOOODDDDMMMLLOOLLMO",
-      ".OLLMOOLLMMMDDDDDDDDDDMMMLLOOLLMO.",
-      ".OLLMOOLLMMMMDDDDDDDDMMMMLLOOLLMO.",
-      "..OLLMOOLLMMMMDDDDDDMMMMLLOOLLMO..",
-      ".KKOLLMOOLLMMMMDDDDMMMMLLOOLLMOKK.",
-      "KHHKOLLMOOLLMMMMMMMMMMLLOOLLMOKHHK",
-      "KGHGKOOLLOOLLMMMMMMMMLLOOLLOOOKGHGK",
-      "KGGGHKKOOOOOLLMMMMMMLLOOOOOOKKHGGGK",
-      "KGGGGGGKKKKKOOLLLLLLOOOKKKKKGGGGGGK",
-      ".KGGGGGGGGGGKKKKKKKKKKGGGGGGGGGGK.",
-      "..KKGGGGGGGGGGGGGGGGGGGGGGGGGGKK..",
-      "....KKKKGGGGGGGGGGGGGGGGGGKKKK....",
-      "........KKKKKKKKKKKKKKKKKK........",
+      "...................OO...................",
+      ".............OO...OLLO...OO.............",
+      "............OLLO.OLLLLOOLLO.............",
+      ".......OO...OLLO.OLLYYLLOLLO...OO.......",
+      "......OLLO.OLLMOOYRYYYYRYOOMLO.OLLO.....",
+      ".....OLLMOOLLMMOYRYYMMYYRYOOMLLOOLLMO...",
+      "....OLLMOOLLMMMOYMMLMMLLMMYOOMMMLLOOLLMO",
+      "...OLLMOOLLMMMMOYMMLLLLMMMYOOMMMMLLOOLLM",
+      "..OLLMOOLLMMMMMOOMMLLLLMMMOOMMMMMLLOOLLM",
+      ".OLLMOOLLMMMMMMDOOMLLLLMOODMMMMMMLLOOLLM",
+      "OLLMOOLLMMMMMMMDDDOOMMOODDDMMMMMMMLLOOLL",
+      "OLLMOOLLMMMMMMMDDDDOOOODDDDMMMMMMMLLOOLL",
+      ".OLLMOOLLMMMMMMMDDDDDDDDDDMMMMMMMLLOOLLM",
+      "..OLLMOOLLMMMMMMMDDDDDDDDMMMMMMMLLOOLLMO",
+      "...OLLMOOLLMMMMMMMDDDDDDMMMMMMMLLOOLLMO.",
+      "....OLLMOOLLMMMMMMMDDDDMMMMMMMLLOOLLMO..",
+      ".KKKKOLLMOOLLMMMMMMMMMMMMMMMMLLOOLLMOKKK",
+      "KHHHHKOLLMOOLLMMMMMMMMMMMMMMLLOOLLMOKHHH",
+      "KGGGGHKOLLLOOLLMMMMMMMMMMMMLLOOLLLOOKHGG",
+      "KGGGGGGKOOOOOOLLMMMMMMMMMMLLOOOOOOOKGGGG",
+      "KGGGGGGGGKKKKKOOLLLLLLLLLLOOOKKKKKGGGGGG",
+      ".KGGGGGGGGGGGGKKKKKKKKKKKKGGGGGGGGGGGGK.",
+      "..KKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGKK..",
+      "....KKKKGGGGGGGGGGGGGGGGGGGGGGGGKKKK....",
+      "........KKKKKKKKKKKKKKKKKKKKKKKK........",
     ];
 
     function shadeHex(hex: string, factor: number): string {
@@ -621,7 +626,7 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
 
       // Soft water shadow under lily pad
       ctx.fillStyle = "rgba(3, 7, 18, 0.5)";
-      ctx.fillRect(lx - 13, ly + 6, 26, 3);
+      ctx.fillRect(lx - 16, ly + 6, 32, 3);
 
       const palette: Record<string, string> = {
         O: outlineColor,
@@ -635,7 +640,7 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
         H: "#86EFAC",
       };
 
-      const spriteW = 34;
+      const spriteW = 40;
       const spriteH = LOTUS_SPRITE.length;
       const startX = lx - Math.floor(spriteW / 2);
       const startY = ly - spriteH + 8;

@@ -30,7 +30,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <AudioProvider>
-      <div className="relative flex flex-col min-h-screen w-full overflow-x-hidden text-white">
+      <div className="relative flex flex-col min-h-screen w-full overflow-x-hidden text-white bg-transparent">
         {!hideSidebar && (
           <div className="fixed inset-0 -z-10">
             {activeTheme === "garden" ? (

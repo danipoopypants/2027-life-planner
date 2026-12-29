@@ -143,20 +143,36 @@ export default function HabitsPage() {
     if (!chosenLevelId) return;
 
     if (existing && existing.level_id === chosenLevelId) {
-      setLogs((prev) => prev.filter((l) => l.id !== existing.id));
-      await supabase.from("habit_logs").delete().eq("id", existing.id);
-    } else if (existing) {
-      setLogs((prev) => prev.map((l) => (l.id === existing.id ? { ...l, level_id: chosenLevelId } : l)));
-      await supabase.from("habit_logs").update({ level_id: chosenLevelId }).eq("id", existing.id);
-    } else {
-      const tempId = crypto.randomUUID();
-      setLogs((prev) => [...prev, { id: tempId, habit_id: selectedHabit.id, log_date: dateStr, level_id: chosenLevelId }]);
-      const { data: saved } = await supabase
+      setLogs((prev) => prev.filter((l) => !(l.habit_id === selectedHabit.id && l.log_date === dateStr)));
+      const { error } = await supabase
         .from("habit_logs")
-        .insert({ user_id: userData.user.id, habit_id: selectedHabit.id, log_date: dateStr, level_id: chosenLevelId })
+        .delete()
+        .eq("habit_id", selectedHabit.id)
+        .eq("log_date", dateStr);
+      if (error) alert("Could not clear dot: " + error.message);
+    } else {
+      const tempId = existing?.id || crypto.randomUUID();
+      setLogs((prev) => {
+        const filtered = prev.filter((l) => !(l.habit_id === selectedHabit.id && l.log_date === dateStr));
+        return [...filtered, { id: tempId, habit_id: selectedHabit.id, log_date: dateStr, level_id: chosenLevelId }];
+      });
+      const { data: saved, error } = await supabase
+        .from("habit_logs")
+        .upsert(
+          { user_id: userData.user.id, habit_id: selectedHabit.id, log_date: dateStr, level_id: chosenLevelId },
+          { onConflict: "habit_id,log_date" }
+        )
         .select()
         .single();
-      if (saved) setLogs((prev) => prev.map((l) => (l.id === tempId ? (saved as HabitLog) : l)));
+      if (error) {
+        alert("Could not save tracking dot: " + error.message);
+        return;
+      }
+      if (saved) {
+        setLogs((prev) =>
+          prev.map((l) => (l.habit_id === selectedHabit.id && l.log_date === dateStr ? (saved as HabitLog) : l))
+        );
+      }
     }
   }
 

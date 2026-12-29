@@ -14,7 +14,7 @@ export interface AppThemeDefinition {
 export const APP_THEMES: AppThemeDefinition[] = [
   {
     id: "koi-pond",
-    name: "Koi Pond",
+    name: "Koi Pond (Default)",
     tagline: "Frosty white-blue glass, emerald pond & swimming koi",
     swatchPrimary: "#0F4C58",
     swatchSecondary: "#BAE6FD",

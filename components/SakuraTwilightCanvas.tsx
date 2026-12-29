@@ -4,6 +4,601 @@ import { useEffect, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { DEFAULT_KOI_THEME, KoiThemeConfig, loadKoiTheme, resolveKoiColor } from "@/lib/koiTheme";
 
+const BONSAI_PALETTE: Record<string, string> = {
+  O: "#2B1019", H: "#FFCADD", P: "#F5A4C3", D: "#D9769F", V: "#A8527B",
+  B: "#302218", K: "#1B120C", W: "#6B4E38",
+};
+
+const BONSAI_SPRITE = [
+  "...............................................................................OOOOPPPOOOOOOOOOO........................................................................",
+  "..............................................................................OOPPPPPPPPPPPPPPPOO.......................................................................",
+  ".............................................................................OOPPPPPPPPPPPPPPPPPOO......................................................................",
+  "........................................................................OOOOOOPPPPPPPPPPPPPPPPPPPOOO....................................................................",
+  "......................................................................OOOPPPPPPPPPPPPPPPPPPPPPPPPPPOO...................................................................",
+  "....................................................................OOOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO.................................................................",
+  ".......................................................OO.OOOOOOOOOOOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOOO...OOO.........................................................",
+  "...................................................O..OPPOOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOOOOOPOOOOOOO...O...............................................",
+  "..................................................OO..OPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOPPPPPOOOOOO..OO..............................................",
+  ".................................................OOPOOPPPPPPPPPPPPPPPPHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOOPOO.............................................",
+  "................................................OOPPPPPPPPPPPPPPPPPPPHHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO............................................",
+  "................................................OPPPPPPPPPPPPPPPPPPPPHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO...........................................",
+  ".............................................O..OPPPPPPPPPPPPPPPPPPPHHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO..........................................",
+  "............................................OPOOPPPPPPPPPPPPPPPPPPPPHHPPPPPPDDPPPDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOOOO.......................................",
+  "...........................................OPPOOPPPPPPPPPPPPPPPPPPPHDDPPPPPPDDPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOOOO.....................................",
+  "..........................................OPPPPPPPPPPPPPPPPPPPPPPPPDDDPPPPPDDPPDDDPPPPPDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO....................................",
+  ".........................................OPPPPPPPPPPPPPPPPPPPPPPPPPDDPPPPDDDPPPPPPPPPDDDPPPPPPPPPPPPPPHPPPPPPHHPPPPPPPPPPPPPPPPPPPPPO...................................",
+  "........................................OOPPPPPPPPPPPPPPPPPPPPPPPPPDDPPPPDDPPPPPPPPPPDDPPPPPPPPPPPPPPHHPPPPPPHHPPPPPPPPPPPPPPPPPPPPPO...................................",
+  "..................................OO....OOOPPPPPPPPPPPPPPPPPPPPPPPDDPPPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPPHHPPPPPHHPPPPPPPPPPPPPPPPPPPPOO....................................",
+  ".................................OPPOOOOPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO...................................",
+  "................................OOPPPOOPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO..................................",
+  "...............................OOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDDDDDDPPPPPPPPPPPPPPPPDDPPPDDPPPPPPPPPDPPPPPPPPPPPPPPPPPOOOOOO..............................",
+  "..............................OOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDDDDDDDPPPPPPPPPPPPPDDPPPDDDPPPPPPPDDDPPPPPPPPPPPPPPPPPPPPPPOOO............................",
+  ".............................OOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDDDDDPPPPPPPPPPPPPDDPPPDDDDPPPPPPDDPPPPPPPPPPPPPPPPPPPPPPPPPOOO..........................",
+  "...........................OOOPPPPPPPPPPPPPPPPHHPPPHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDPPPPPDDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOOOO.......................",
+  "..........................OOPPPPPPPPPPPPPPHPPHHHPHHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDPDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOOO.....................",
+  ".........................OPPPPPPPPPPPPPPPHHPPHHPPHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDPPPDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOOO...................",
+  "........................OPPPPPPPPPPPPPPPHHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO..................",
+  "......................OOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO.................",
+  "......................OOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO................",
+  "........................OPPPPPPPPPPPPPPPPPPDDPPPPPPDDDDPPPDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPO................",
+  ".......................OPPPPPPPPPPPPPPPPPPDDDPPPPDDDDPPPPPPPDDDDPPPPPPPPPPPPPPPPPPPPPHHPPPPHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHPPPPPPPPPPPPPPPPPPPPPPPPPOO...............",
+  "......................OOPPPPPPPPPPPPPPPPPPDDPPPPPDDPPPPPPPPPDDDDPPPPPPPPPPPPPPPPPPPPPHHPPPPHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHPPPPPPPPPPPPPPPPPPPPPPPPPOO...............",
+  "......................OOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDPPPPPPPPPPPPPPPPPPHHPPPHHPPPPHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHHHPPPPPPPPPPPPPPPPPPPPPPPPOO...............",
+  "..................O..OOOPPPPPPPPPPPPPPPPPPPPPPDDDDPPPPPPPDDPPPPPPPPPPPPPPPPPPPHHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHHPPPPPPPPPPPPPPPPPPPPPPPPOO...............",
+  ".................OO..OOPPPPPPPPPPPPPPPPPPPPPPPDDDDDDPPPPDDPPPPPPPPPPPPPPPPPPPPHHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPPPPOO...............",
+  ".............OO.OOPOOPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDDDDDDDPPPPPPPPPPPPPPPPPPDDPDDPPPPPPPPPPPPDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO...............",
+  "...........OOPPOOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDDDPPPPPPPPPPPPPPPPPPDDDDDDPPPPPPPPPPDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDPPPPPPPPPPPPPPPPPPPPPPPPPOO..OOO..........",
+  "..........OOPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDPPPPPPPPPPPPPPPPPPPDDDDDPPPPPPPPPPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPO.OOOOO.........",
+  ".........OPPPPPPPPPPPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDPPPPPPPPPPPPPPPPPPPPDPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPOPPPPPO........",
+  "........OPPPPPPPPPPPPPPPPPPHPPPHHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDPPPPPPPPPPPPDDDDDPPPPPPPPPPPPPPPPDDDPPPPPDPPPPPPPPPDDPPPPPPPPPPPPPPPPPPPPPPO.......",
+  ".......OPPPPPPPPPPPPPPPPPPHHPPPHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDPPPPPPPPPPPPDDDDPPPPPPPPPPPPPPPPDDPPPPPPDPPPPPPPPPDDPPPPPPPPPPPPPPPPPPPPPPPO......",
+  "......OPPPPPPPPPPPPPPPPPPHHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHPPPPPPPPPPPPPDDDDDDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDPPDDDDPPDDPPPPPPPPPPPPPPPPPPPPPPPPPO.....",
+  ".......OOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHHPPPPPPPPPPPPDDDDDDDDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDPPPPDDDDDDPPPPPPPPPPPPPPPPPPPPPPPPOO......",
+  ".......OOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHPPPPPPPPPPPPPPDDDDDDDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDPPPPDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPOO......",
+  "......OPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDPPPPPPPPPPPPPPPHHPPPPPPPPPPPPPPPPDDDDPPDDDDDPPPPPPPPPPPPPHHPPPPPPPPPPPPPPPO.....",
+  "....OOPPPPPPPPPPPPPPPPPPDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHHPPPPPPPPPPPPPPPDDDDPPPPDDDDDPPPPPPPPPPPHHHPPPPPPPPPPPPPPPPO....",
+  "....OOPPPPPPPPPPPPPPPPPPDDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHPPPPPPPPPPPPPPPPDDPPPPPPPPDDDPPPPPPPPPPPHHPPPPPPPPPPPPPPPPPOO...",
+  ".....OOPPPPPPPPPPPPPPPPPPDDDDPPPPPPPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDPPPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO...",
+  "......OPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDDPPPPPPPPPPPPPPPPPPPDDPPPPPPDDDPPPDDDPPPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDPPPPPPPPPPPPPPPPOO...",
+  "......OOPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDDPPPPPPPPPPPPPPPPPPPDDPPPPPPDDPPPPDDPPPPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDPPPPPPPPPPPPPPPPOO...",
+  ".......OOPPPPPPPPPPPPPPPPPPPDDPPPDPPDDDDPPPPPPPPPPPPPPPPPDDDDPPPPPPPPPPPPPPPPPDDPPPPPPPPPPPPPPPPPPPPHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDPPPPPPPPPPPPPPPPPPO...",
+  "........OOPPPPPPPPPPPPPPPPPDDDPDDDPPPPPPPPPPPPPPPPPPPPPPPPDDDPPPPPPDDDDPPDDPPPPPPPPPPPPPPPPPPPPPPPPHHHPPPPPPPPPPPPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPO..",
+  ".........OPPPPPPPPPPPPPPPPPDDPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPDPPPPPPPDDDDDPDDPPPPPPPPPPPPPPPPPPPPPPPPHHPPPPPPPPPPPPPPDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPO..",
+  ".........OPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPDPPPPPPPPDPPDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOO...",
+  ".........OPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDPPDDPPPPPPPPPPPPPPPPPPPPDPPPPPPPPPPDDDPPDDDDDDDPPDDDPDDDDPPPPPPPPPPPPPPPPDDDPPPPPPPPPPPPPPPPPPPPPPPOO..",
+  "........OOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDDPDDPPPPPPPPPPPPPPPPPPDDDDDPPPPPPPPDDPPPDDDDDDDPPPDPPDDDDDPPPPPPPPPPPPPPPDDDDDPPPPPPPPPPPPPPPPPPPPPPO..",
+  "........OPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPDDDDDDDDDDDPPPPPPPPPPPPDDDDDDDDPPPPPPPPPPPPPDDDDDDDDPPPPPPDDDDPPPPPPPPPPPPPPPDDDDDPDDDDDDDDDPPPPPPPPPPPO..",
+  ".......OOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPVPPPPPPPPPPPPPPPPPDDDDDDDDDDDDDDDDDDDPPDDDDDDDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPVPDDDDDDDDDDDDDDDPPPPO..",
+  ".......OPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPVVPPPPPPPPPPPPPPPPDDDDDDDDDDDDDDDDDDDDPPDDDDDDDDDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPVVPPDDDDDDDDDDDDDDDDPPOO.",
+  "......OPPPPPPPPPPPPPPPDDPPPPPPPPPPPPPPPPPPPPVVDDDPPPPPPPPPPPDDDDDDDPPDDDDDDDDDDDDPPDDDDDDDDDDDDDDDDPPPPPPDPPPDDDDDDPPPPPPPPPPPPPPPPPPPPPPPPPPPVVVPPPDDDPPPDDDDDDDDDDDDOO",
+  ".......OPPPPPPPPPPPPPDDDDPPPPVPPPPPVPPPPPPPDDDDDDDDDDDDDDDDDDDDDDDPPPDVVDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDPPPDDDDDDDDDDDPPPPPPPVVVPPPPPPPPDDVPPPPPPPPPPPPPPPDDDDDDDDDDDDDOO.",
+  "........OPPPPPPPPPPPDDDDDDPVVVVPPPVVVVPPPDDDDDDDDDDDDDDDDDDDDDDDDDPPDDVVDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDPDDDDDDDDDDDDDDPPPPPVVVVVPPPPDDDDVVVPPPPPPPPPPPPDDDDDDDDDDDDDOO..",
+  "........OOPPPPPPDDDDDDDDDDDVVVVPPVVVVVVDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDVVDDDDDDDDDDDDDDDDDDDDDDDDDDDDDPPDDDDDDDDDDDDDDDDDDPPPPVVVVVPPDDDDVVVVDDDPPPPPPDDDDDDDDDDDDDDOOO...",
+  ".........ODDDDDDDDDDDDDDDDDDDDDDDDDVVVVDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDPPPPDDDDDDDDDDDDDDDDDDDDDDDDDVVVDDDDDDVVVDDDDDDDDDDDDDDDDDDDDDDOO.....",
+  ".........OODDDDDDDDDDDDDDDDDDDDDDDDDDVDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDPPPPDDDDDDDDDDDDDDDDDDDDDDDDDDVVVDDDDDDVVVDDDDDDDDDDDDDDDDDDDDOO.......",
+  "..........OODDDDDDDDDDDDDDDDDDDDDDDDDDDDDDVVVVDDDDDDDDDDDDDDDDDDDDDVVDDDDDDDVVVVVDDDVVVVVVVDDDDDPPPDDDDDDDDDDDDDDDDDDDDDDDDDDDVVVVDDDVVVVVVDDDDDDDDDDDODDDDDOOOO........",
+  "...........OODDDDDDDDDDDDDDDDDDDDDDDDDDDVVDVVVVVDDDDDDDDDDDDDDDDDVVVVVVVVVDDDDVVVVVDDVVVVVVVDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDVVVVVDDDDDDDDDDO.ODDDOO...........",
+  "............OODDDDDDDDDDDDDDDDDDDDDDDDDDVVDDVVVVDDDDDDDDDDDDDDDDVVVVVVVVVVVVDDVVVVVVDVVVVVVVVVDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDVVDDDDDDDDDDOO..ODO.............",
+  ".............OODDDDDDDOOOOOOODDDDDDDDDDVVDDDDVDDDDDDDDDDDDDDDDDVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVDDDDDDDDVVDDDDVDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDO....O..............",
+  "..............OOOODDDOO....OOODDDDDDDDDDDDDDVVVVDDDDDDDDDDDDDVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVDDVVDDDDVVDDVVVVDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDOO...................",
+  "................OOODDO.......ODDDDDDDDDDDDDVVVVVVVDDDDDDDDDVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVDVVVDDDVVDVVVVVVVDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDOO....................",
+  "...................OO........OODDDDDDDDDDDVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVDDDDDDDDDDDDDOODDVVVVDDDODDOOO.....................",
+  "..............................OOOOOODDDDVVVVVVVVVVVVVOVVVVVVVVVVVVVVVVVVVVVVVVVOVVVVVVVVVVVVVVVVVVVVVVVOOVVVVVVVVVVVVVVDDDDDDDODDO..OVVVVVVOO.OOO.......................",
+  "..............................OOOOOOOODVVVVVVVVVVVVOOOOVVVVVVVVVVVVVVVVVVVVVVOOOOVVVVVVVVVVVVVVVVVVVVVVOOVVVVVVVVVVVVVVVVDDDDDODDO..OOVVVVOO..OO........................",
+  "...............................OOWWWKOOOVVVOOOOOOOOO..OOVVVVVVVVVVVVVVVVVVVVOO...OVVVVVVVVVVVVVVVVVVVVOBBOVVVVVVVVVVVVVVVVVVVOOOO....OOVOOO.............................",
+  "................................OOWWWWWOOOOKKOOO.......OVVOOVVVVVVVVVVVVVVOOO.....OVVVVVVVVVVVVVVVVVVOBKKBOVVVVVVVVVVVVVVVVVVOO.......OOO...............................",
+  ".................................OOWWWWWOOOKKKOO........OVOOOVVVVVVVVVVVVOO........OOVVVVVVVVVVVVVVVOBBKKBOOOVVVVVVVVVVVVVVVO..........O................................",
+  "..................................OOOWWWKKBKKKKOOOOOOO...O..OOOVVVVVVVVVO..........OOOOOVVVVVVVVVVVOBBBKKBKKOOOOVVVVVVVVOVVO............................................",
+  "....................................OOOOKKWWWBBBBKKKKOOOOOOOOOOOOOOOOOOO............OOWOOVVOOVOOVVOBBBBKKKKKKOO.OVVVVVOO.OO.............................................",
+  "......................................OOOKWWWBBBBBKKKKOOOOOOOOOOOOOOOOOO...........OOWWWOOVOOVOOVOBBBBBKKKKKKO...OOVOOO..OO.............................................",
+  "........................................OOWWWWBBBBBKBBBBBBBKKKKOOOOOOOOO..........OOWWWWBBOBBOBBOBBBBBBKKKKKO.....OOO...................................................",
+  ".........................................OOOWWWWBBBBKKBBBBBBBBKKBBBKKKKOOOOOO....OOWKWWBBBBBBBKKBBBBBBKKKKKO............................................................",
+  "...........................................OOOWWWWBBKKBBBBBBBBBKBBBBKKKKOOOOOOO.OOWWKWBBBBBBBBKKBBBBBKKKKKO.............................................................",
+  ".............................................OOOWWWWWKBBBBBBBBBKKBBBBBBBBBKKBBOOOBBWKKBBBBBBBBKKBBBBKKKKKO..............................................................",
+  "...............................................OOOWWWKKBBBBBBBBBKKBBBBBBBBBBBBBBBBBBKKKBBBBBBBBKKBBKKKKKO...............................................................",
+  ".................................................OOOWWKBBBBBBBBBKKBBBBBBBBBBBBBBBBBBBKKBBBBBBBBBKBBKKKKO................................................................",
+  "...................................................OOOKWWWBBBBBBKKBBBBBBBBBBBBBBBBBBBKKBBBBBBBBBKKKKKKO.................................................................",
+  ".....................................................OOOWWWWBBBBKKBBBBBBBBBBBBBBBBBBBKKBBBBBBBBBKKKKKO..................................................................",
+  ".......................................................OOOWWWWBBKKBBBBBBBBBBBBBBBBBBBKKBBBBBBBBKKKKKO...................................................................",
+  ".........................................................OOOOWWWWWBWWBBBBBBBBKWBBBBBBBKKBBBBBBKKKKKO....................................................................",
+  "............................................................OOOOOWWWWWBBBBBBKKWBBBBBBBBKBBBBKKKKKOO.....................................................................",
+  "..............................................................OOOOOWWWWBBBBBKKWBBBBBBBBKBBBKKKKKOO......................................................................",
+  "..................................................................OOOWWWWBBBKKWBBBBBBBBKBBBKKKKOO.......................................................................",
+  "....................................................................OOWWWWBBKKWBBBBBBBBKBBKKKKKO........................................................................",
+  ".....................................................................OWWWWWBKKBBBBBBBBBKBBKKKKO.........................................................................",
+  "....................................................................OOWWWWBBKKBBBBBBBBBKKKKKKOO.........................................................................",
+  "....................................................................OWWWWWBBKKBBBBBBBBBBKKKKKO..........................................................................",
+  "...................................................................OWWWWWBBBKKBBBBBBBBBBKKKKOO..........................................................................",
+  "..................................................................OOWWWWBBBBKKBBBBBBBBBKKKKOO...........................................................................",
+  ".................................................................OOWWWWBBBBBKKBBBBBBBBKKKKOO............................................................................",
+  "................................................................OOWWWWBBBBBBKKBBBBBBBKKKKOO.............................................................................",
+  "................................................................OOWWWWBBBBBKKBBBBBBBKKKKKO..............................................................................",
+  "...............................................................OOKWWWBBBBBBKBBBBBBBBKKKKOO..............................................................................",
+  "...............................................................OKWWWWBBBBBBKBBBBBBBKKKKKO...............................................................................",
+  "...............................................................OWWWWWBBBBBBBBBBBBBKKKKKO................................................................................",
+  "...............................................................OWWWWWBBBKBBBBBBBBKKKKKO.................................................................................",
+  "..............................................................OOWWWWBBBBKBBBBBBBBKKKKOO.................................................................................",
+  "..............................................................OWWWWWBBBKKWWBBBBBBKKKWOOOOO..............................................................................",
+  ".............................................................OOWWWWBBBBKWWBBBBBBBBWWWKKKKOO.............................................................................",
+  ".............................................................OOWWWWBBBKWWBBBBBBBBBWWBBKKKKOO............................................................................",
+  ".............................................................OOWWWWBBKWWBBBBBBBBBWBBBBBKKKKOOOOOO.......................................................................",
+  ".............................................................OOWWWWBBWWBBBBBBBKWWBBBBBBBKKKBBKKKOO......................................................................",
+  ".............................................................OOWWWWBBWBBBBBBBKKWWBBBBBBBKKBBBKKKKKOO....................................................................",
+  "..............................................................OWWWWWBBBBBBBBKKBBBBBBBBBKBBBBBBKKKKKOOO..................................................................",
+  "...............................................................OWWWWBBBBBBBKKBBBBBBBBKKBBBBBBBBBKKKKKOOO................................................................",
+  "...............................................................OWWWWWBBBBBKKBBBBBBBBBKKBBBBBBBBBBBKKKKKOOO..............................................................",
+  ".............................................................OOOWWWWBBBBBKKBBBBBBBBBKBBBBBBBBBBBBBBBKKKKKOOOO...........................................................",
+  "...........................................................OOOKWWWWBBBBBBBBBBBBBBBKKBBBBBBBBBKBBBBBBBBBBBKKKOOO.........................................................",
+  ".........................................................OOOOKWWWBBBBBBBBBBBBBBBBBKKBBBBBBBBBKBBBBBBBBBBBBKKKKOOO.......................................................",
+  ".......................................................OOOWWWWWBBBBBBBBBKBBBBBBBBBKKBBBBBBBBBBBBBBBBBBBKKBBBKKKKOOO.....................................................",
+  "......................................................OOWWWWWBBBBBBBBBKKBBBBBBBBBKKBBBBBBBBBBBBBBBBBBBKKBBBBBBKKKKOOO...................................................",
+  ".....................................................OOWWWWBBBBBBBBBBBKKBBBBBBBBKKBBBBBBBBBBBBBBBBBBBKKBBBBBBBBKKKKKOOO.................................................",
+  "....................................................OOWWWWBBBBBBBBBBBKKBBBBBBBBKKBBBBBBBBBBBBBBBBBBBKKBBBBBBBBBKBBKKKKOO................................................",
+  "...................................................OOWWWWBBBBBBBBBBBBKBBBBBBBBBKKBBBBBBBBBBBBBBBBBBBKKBBBBBBBBBKBBBKKKKOO...............................................",
+  "..................................................OOWWWWBBBBBBBBBBBBBKBBBBBBBBBKKBBBBBBBBBBBBBBBBBBBKKBBBBBBBBBKBBBBKKKKOO..............................................",
+  "..................................................OWWWWWBBBBWKKKKOOOOOOWWWWBBBBKWWBBBBBBBBBBBBKKKKOOOOOOOWWWWBBKBBBBKKKKKOO.............................................",
+  ".................................................OOWWKKKKOOOOOOOOOO..OOWWWWWBBBWWBBBBBBBKKBBBKKKKKOO....OOOOOOOOOOOWWKKKKKKO............................................",
+  "..................................................OOKKKKOOOOOOOOO......OOWWWWBWWWBBBBBBBKKBBKKKKKO........OOOOOOOOOOWWKKKKKO............................................",
+  "...................................................OKKOOO...............OOOWWWWWWBBBBBBBKKBBKKKKOO.................OOOOOKOO.............................................",
+  "....................................................OOO...................OOWWWWWBBBBBBBKKBKKKKKO......................OOO..............................................",
+  "....................................................OO.....................OOWWWWWBBBBBBKKBKKKKOO.......................O...............................................",
+  "............................................................................OOOWWWWBBBBBKKKKKOOO........................................................................",
+  "..............................................................................OOOOOOOOOOOOOOOO..........................................................................",
+  "...............................................................................OOOOOOOOOOOOOO...........................................................................",
+];
+
+const PX_H = 300;
+const WATER_Y = 186;
+
+type Ctx = CanvasRenderingContext2D;
+type Tree = { img: HTMLCanvasElement; trunk: HTMLCanvasElement; x: number; y: number; phase: number };
+type Petal = { x: number; y: number; vy: number; phase: number; color: string; land: number; rest: number };
+type Ripple = { x: number; y: number; r: number; a: number };
+
+function rng(seed: number) {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+
+function makeCanvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext("2d")!];
+}
+
+function box(c: Ctx, color: string, x: number, y: number, w = 1, h = 1) {
+  c.fillStyle = color;
+  c.fillRect(Math.round(x), Math.round(y), w, h);
+}
+
+function blob(c: Ctx, color: string, cx: number, cy: number, rx: number, ry: number) {
+  c.fillStyle = color;
+  for (let dy = -Math.round(ry); dy <= ry; dy++) {
+    const s = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry))));
+    c.fillRect(Math.round(cx) - s, Math.round(cy) + dy, s * 2 + 1, 1);
+  }
+}
+
+function glow(c: Ctx, x: number, y: number, r: number, rgb: string, a: number) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(${rgb},${a})`);
+  g.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = g;
+  c.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+const TREE_TONES = [
+  ["#6E3566", "#A34E86", "#D9769F", "#F5A4C3", "#FFD3E2"],
+  ["#4C2A5C", "#73407A", "#9E5890", "#C478A6", "#E6A6C4"],
+];
+
+function makeSakura(w: number, h: number, seed: number, tone: number) {
+  const rand = rng(seed);
+  const [img, c] = makeCanvas(w, h);
+  const [trunk, k] = makeCanvas(w, h);
+  const tones = TREE_TONES[tone];
+  const mid = w / 2;
+  const lean = (rand() - 0.5) * w * 0.18;
+
+  const limb = (x0: number, y0: number, x1: number, y1: number, r0: number, r1: number, bend: number) => {
+    for (let i = 0; i <= 40; i++) {
+      const u = i / 40;
+      const x = x0 + (x1 - x0) * u + Math.sin(u * Math.PI) * bend;
+      const y = y0 + (y1 - y0) * u;
+      const r = r0 + (r1 - r0) * u;
+      blob(k, "#21161A", x, y, r, r);
+      if (r > 1.5) box(k, "#4A3236", x - r + 1, y);
+    }
+  };
+  limb(mid, h - 2, mid + lean, h * 0.5, w * 0.055, w * 0.03, -lean);
+  limb(mid + lean * 0.6, h * 0.62, w * 0.22, h * 0.38, w * 0.028, 0.5, 4);
+  limb(mid + lean * 0.8, h * 0.56, w * 0.8, h * 0.34, w * 0.028, 0.5, -4);
+  limb(mid + lean, h * 0.52, mid + lean * 1.5, h * 0.22, w * 0.024, 0.5, 3);
+  limb(mid, h - 6, mid - w * 0.13, h - 1, w * 0.03, 0.5, 0);
+  limb(mid, h - 6, mid + w * 0.13, h - 1, w * 0.03, 0.5, 0);
+
+  const puffs: number[][] = [];
+  for (let i = 0; i < 46; i++) {
+    const a = rand() * Math.PI * 2;
+    const d = Math.sqrt(rand());
+    puffs.push([mid + Math.cos(a) * d * w * 0.37, h * 0.34 + Math.sin(a) * d * h * 0.23, w * (0.06 + rand() * 0.05)]);
+  }
+  puffs.sort((a, b) => b[1] - a[1]);
+  for (const [x, y, r] of puffs) blob(c, tones[0], x, y + 3, r + 1, r * 0.8 + 1);
+  puffs.sort((a, b) => a[1] - b[1]).reverse();
+  for (const [x, y, r] of puffs) {
+    const level = y < h * 0.3 ? 1 : 0;
+    blob(c, tones[1 + level], x, y, r, r * 0.75);
+    blob(c, tones[2 + level], x + 1, y - r * 0.25, r * 0.7, r * 0.45);
+  }
+  for (let i = 0; i < w * 3.2; i++) {
+    const [x, y, r] = puffs[Math.floor(rand() * puffs.length)];
+    const dx = (rand() - 0.5) * r * 2.4;
+    const dy = (rand() - 0.6) * r * 1.6;
+    const col = dy < -r * 0.3 ? tones[rand() < 0.25 ? 4 : 3] : tones[rand() < 0.5 ? 2 : 1];
+    box(c, col, x + dx, y + dy, 2, 1);
+  }
+  return { img, trunk };
+}
+
+function makePagoda(c: Ctx, x: number, base: number, tiers: number, size: number) {
+  let y = base;
+  box(c, "#1D2149", x - size, y - 3, size * 2, 3);
+  y -= 3;
+  for (let i = 0; i < tiers; i++) {
+    const half = Math.round(size * (1 - i * 0.11));
+    box(c, "#2F3468", x - half + 4, y - 8, (half - 4) * 2, 8);
+    for (let wx = x - half + 7; wx < x + half - 7; wx += 6) box(c, "#F0BE72", wx, y - 6, 2, 3);
+    for (let r = 0; r < 4; r++) box(c, "#12153A", x - half - 3 + r * 3, y - 9 - r, (half + 3 - r * 3) * 2, 1);
+    box(c, "#12153A", x - half - 4, y - 10, 2, 1);
+    box(c, "#12153A", x + half + 2, y - 10, 2, 1);
+    box(c, "#7C78B8", x - half + 3, y - 12, (half - 3) * 2, 1);
+    y -= 12;
+  }
+  box(c, "#12153A", x, y - 10, 1, 10);
+  for (let i = 0; i < 3; i++) box(c, "#8A7AA8", x - 1, y - 8 + i * 3, 3, 1);
+}
+
+const BONSAI_W = BONSAI_SPRITE[0].length;
+const BONSAI_H = BONSAI_SPRITE.length;
+function createSakuraScene() {
+  let W = 480;
+  let pane = 480;
+  let cx = 240;
+  let moonX = 350;
+  const moonY = 46;
+  let [back, bk] = makeCanvas(1, 1);
+  let [land, lc] = makeCanvas(1, 1);
+  let trees: Tree[] = [];
+  let petals: Petal[] = [];
+  let ripples: Ripple[] = [];
+  let stars: number[][] = [];
+  let shoot = { x: 0, y: 0, age: 9, next: 1.5 };
+  const rand = rng(77);
+
+  const [bonsai, bc] = makeCanvas(BONSAI_W, BONSAI_H);
+  BONSAI_SPRITE.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const col = BONSAI_PALETTE[row[x]];
+      if (col) box(bc, col, x, y);
+    }
+  });
+
+  function paintBackdrop() {
+    const r = rng(5);
+    const sky = ["#070A22", "#0B0F2E", "#11143A", "#171946", "#201E52", "#2D235C", "#3D2964", "#54306B", "#6E3A70", "#8A4772"];
+    const band = 150 / sky.length;
+    sky.forEach((col, i) => {
+      box(bk, col, 0, Math.floor(i * band), W, Math.ceil(band) + 1);
+      if (i) for (let x = 0; x < W; x += 2) box(bk, col, x + (i % 2), Math.floor(i * band) - 1);
+    });
+    box(bk, "#8A4772", 0, 150, W, WATER_Y - 150);
+    glow(bk, moonX, moonY, 70, "190,200,255", 0.32);
+    blob(bk, "#D9D6F2", moonX, moonY, 22, 22);
+    blob(bk, "#FFF8EE", moonX + 1, moonY - 1, 20, 20);
+    [[-8, -6, 5], [6, 4, 4], [-3, 9, 3], [9, -8, 2]].forEach(([dx, dy, s]) => blob(bk, "#E6DEEA", moonX + dx, moonY + dy, s, s));
+
+    const ranges = [
+      { base: 118, amp: 24, col: "#3C3470", snow: "#8E86BE", step: 74 },
+      { base: 142, amp: 20, col: "#2A2860", snow: "", step: 58 },
+      { base: 162, amp: 14, col: "#1D214C", snow: "", step: 44 },
+    ];
+    ranges.forEach((m, n) => {
+      const pts: number[][] = [];
+      for (let x = -m.step; x <= W + m.step * 2; x += m.step / 2) {
+        const peak = pts.length % 2 === 0;
+        pts.push([x + r() * 14, m.base + (peak ? -m.amp * (0.5 + r() * 0.5) : m.amp * 0.4 * r())]);
+      }
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, y0] = pts[i];
+        const [x1, y1] = pts[i + 1];
+        for (let x = Math.floor(x0); x < x1; x++) {
+          const y = Math.round(y0 + ((y1 - y0) * (x - x0)) / (x1 - x0) + (r() - 0.5) * 2);
+          box(bk, m.col, x, y, 1, WATER_Y - y);
+          if (m.snow && y < m.base - m.amp * 0.45) box(bk, m.snow, x, y, 1, 1 + Math.floor(r() * 4));
+        }
+      }
+      for (let i = 0; i < 9; i++) {
+        box(bk, `rgba(160,140,210,${0.028 + n * 0.006})`, 0, m.base - 2 + i * 2, W, 9 - i);
+      }
+    });
+
+    makePagoda(bk, Math.round(pane * 0.245), 176, 5, 22);
+    makePagoda(bk, Math.round(pane * 0.745), 176, 6, 22);
+    if (W > pane + 90) makePagoda(bk, pane + Math.round((W - pane) * 0.55), 177, 4, 20);
+    for (let x = 0; x < W; x += 7) {
+      blob(bk, "#171B3F", x + r() * 4, 179 + r() * 3, 6 + r() * 4, 3 + r() * 5);
+    }
+    for (let x = 14; x < W; x += 23 + Math.floor(r() * 14)) {
+      const y = 175 + Math.floor(r() * 6);
+      glow(bk, x, y, 7, "255,190,110", 0.3);
+      box(bk, "#E8B066", x - 1, y - 1, 2, 3);
+    }
+  }
+
+  function resize(newW: number, newPane: number) {
+    W = newW;
+    pane = newPane;
+    cx = Math.round(pane * 0.5);
+    moonX = Math.round(pane * 0.855);
+    [back, bk] = makeCanvas(W, WATER_Y);
+    [land, lc] = makeCanvas(W, WATER_Y);
+    paintBackdrop();
+
+    stars = [];
+    const r = rng(19);
+    for (let i = 0; i < W * 0.32; i++) stars.push([r() * W, r() * r() * 125, r() * 6.28, r()]);
+
+    const spec: number[][] = [
+      [pane * 0.31, 58, 50, 1],
+      [pane * 0.665, 62, 52, 1],
+      [pane * 0.015, 112, 108, 0],
+      [pane * 0.13, 78, 72, 0],
+      [pane * 0.855, 82, 76, 0],
+      [pane * 0.995, 116, 112, 0],
+    ];
+    if (W > pane + 60) {
+      for (let x = pane + 90, i = 0; x < W + 40; x += 84, i++) spec.push([x, 96 + (i % 2) * 16, 92 + (i % 2) * 16, 0]);
+    }
+    trees = spec.map(([x, w, h, tone], i) => ({
+      ...makeSakura(w, h, 101 + i * 37, tone),
+      x: Math.round(x - w / 2),
+      y: WATER_Y - h - (tone ? 3 : 0),
+      phase: i * 1.7,
+    }));
+
+    ripples = [];
+    petals = Array.from({ length: Math.round(W * 0.2) }, (_, i) => {
+      const p = {} as Petal;
+      spawn(p, i % 3 === 0);
+      p.y += rand() * (p.land - p.y);
+      return p;
+    });
+  }
+
+  function spawn(p: Petal, fromBonsai: boolean) {
+    if (fromBonsai || !trees.length) {
+      p.x = cx + (rand() - 0.5) * BONSAI_W * 0.9;
+      p.y = WATER_Y - BONSAI_H + 30 + rand() * 50;
+    } else {
+      const t = trees[Math.floor(rand() * trees.length)];
+      p.x = t.x + t.img.width * (0.15 + rand() * 0.7);
+      p.y = t.y + t.img.height * (0.3 + rand() * 0.25);
+    }
+    p.vy = 8 + rand() * 9;
+    p.phase = rand() * 6.28;
+    p.color = ["#FFD3E2", "#F5A4C3", "#F5A4C3", "#D9769F"][Math.floor(rand() * 4)];
+    p.land = WATER_Y + 5 + rand() * rand() * 92;
+    p.rest = 0;
+  }
+
+  function sway(c: Ctx, img: HTMLCanvasElement, x: number, y: number, t: number, phase: number, limit: number, amp: number) {
+    for (let row = 0; row < img.height; row += 3) {
+      const k = Math.max(0, 1 - row / limit);
+      const dx = Math.round(Math.sin(t * 1.3 + phase + row * 0.05) * amp * k);
+      const h = Math.min(3, img.height - row);
+      c.drawImage(img, 0, row, img.width, h, x + dx, y + row, img.width, h);
+    }
+  }
+  function butterfly(c: Ctx, i: number, t: number, behind: boolean) {
+    const homes = [0.1, 0.24, 0.36, 0.64, 0.77, 0.9, 0.56, 0.05];
+    const a = t * (0.35 + (i % 3) * 0.08) + i * 2.3;
+    if (Math.cos(a) < -0.2 !== behind) return;
+    const x = Math.round(pane * homes[i] + Math.sin(a) * 26 + Math.sin(a * 3.1) * 5);
+    const y = Math.round(WATER_Y - 17 - Math.max(0, Math.cos(a)) * 30 + Math.sin(a * 4.3) * 4);
+    const rgb = i % 3 === 0 ? "150,220,255" : i % 3 === 1 ? "255,220,140" : "255,170,230";
+    glow(c, x, y, 9, rgb, 0.55);
+    const open = Math.sin(t * 13 + i) > 0 ? 3 : 1;
+    box(c, `rgb(${rgb})`, x - open, y - 2, open, 3);
+    box(c, `rgb(${rgb})`, x + 1, y - 2, open, 3);
+    box(c, `rgba(${rgb},0.75)`, x - Math.max(1, open - 1), y + 1, Math.max(1, open - 1), 1);
+    box(c, `rgba(${rgb},0.75)`, x + 1, y + 1, Math.max(1, open - 1), 1);
+    box(c, "#FFFFFF", x, y - 2, 1, 4);
+  }
+
+  function shore(c: Ctx) {
+    const r = rng(31);
+    box(c, "#0E1A2A", 0, WATER_Y - 4, W, 4);
+    for (let x = 0; x < W; x += 9) {
+      const nearTrees = x < pane * 0.4 || x > pane * 0.6;
+      const h = nearTrees ? 4 + r() * 7 : 2 + r() * 3;
+      blob(c, "#122C32", x + r() * 5, WATER_Y - 4, 6 + r() * 5, h);
+      blob(c, "#1F4444", x + r() * 5 + 1, WATER_Y - 4 - h * 0.45, 3 + r() * 3, h * 0.4);
+      if (r() < 0.45) box(c, r() < 0.5 ? "#D9769F" : "#8F6BC4", x + r() * 8, WATER_Y - 5 - r() * h, 2, 1);
+      if (r() < 0.3) blob(c, "#33385C", x + 4, WATER_Y - 2, 3 + r() * 3, 2);
+    }
+  }
+
+  function stoneLantern(c: Ctx, x: number, t: number) {
+    const y = WATER_Y - 2;
+    const a = 0.34 + Math.sin(t * 3 + x) * 0.05;
+    glow(c, x, y - 14, 22, "255,185,100", a);
+    box(c, "#3B3F66", x - 4, y - 3, 9, 3);
+    box(c, "#3B3F66", x - 1, y - 11, 3, 8);
+    box(c, "#FFD58A", x - 3, y - 17, 7, 6);
+    box(c, "#3B3F66", x, y - 17, 1, 6);
+    box(c, "#4B507D", x - 6, y - 19, 13, 2);
+    box(c, "#4B507D", x - 3, y - 21, 7, 2);
+    box(c, "#4B507D", x, y - 23, 1, 2);
+  }
+
+  function bridge(c: Ctx, t: number) {
+    const half = Math.round(Math.min(132, pane * 0.27));
+    const deck = (x: number) => Math.round(WATER_Y - 5 - 30 * Math.cos(((x - pane) / half) * (Math.PI / 2)));
+    const end = Math.min(W, pane + half);
+    for (let x = pane - half; x < end; x++) {
+      const y = deck(x);
+      box(c, "#4A1430", x, y, 1, 8);
+      box(c, "#C4364F", x, y, 1, 3);
+      box(c, "#F06A78", x, y, 1, 1);
+      box(c, "#E0505F", x, y - 13, 1, 2);
+      box(c, "#8C2440", x, y - 7, 1, 1);
+    }
+    for (let x = pane - half + 2; x < end; x += 17) {
+      const y = deck(x);
+      box(c, "#A32C47", x, y - 14, 3, 14);
+      box(c, "#FF8F8F", x, y - 16, 3, 2);
+      if (y + 8 < WATER_Y - 3) box(c, "#3A1028", x, y + 8, 3, WATER_Y - y - 8);
+    }
+    for (let x = pane - half + 36; x < end; x += 51) {
+      const y = deck(x) - 20;
+      glow(c, x + 1, y, 15, "255,180,100", 0.42 + Math.sin(t * 2.6 + x) * 0.05);
+      box(c, "#FFCB7A", x - 1, y - 3, 5, 6);
+      box(c, "#7A1F35", x - 1, y - 4, 5, 1);
+      box(c, "#7A1F35", x - 1, y + 3, 5, 1);
+    }
+  }
+
+  function render(ctx: Ctx, t: number, dt: number) {
+    lc.clearRect(0, 0, W, WATER_Y);
+    lc.drawImage(back, 0, 0);
+
+    for (const [x, y, ph, big] of stars) {
+      if (Math.hypot(x - moonX, y - moonY) < 34) continue;
+      const a = 0.35 + 0.65 * Math.abs(Math.sin(t * (0.6 + big) + ph));
+      box(lc, `rgba(255,248,235,${a})`, x, y);
+      if (big > 0.94 && a > 0.75) {
+        box(lc, "rgba(255,248,235,0.5)", x - 1, y, 3, 1);
+        box(lc, "rgba(255,248,235,0.5)", x, y - 1, 1, 3);
+      }
+    }
+
+    shoot.age += dt;
+    shoot.next -= dt;
+    if (shoot.next <= 0) shoot = { x: W * (0.1 + rand() * 0.55), y: 8 + rand() * 40, age: 0, next: 4 + rand() * 6 };
+    if (shoot.age < 0.9) {
+      for (let i = 0; i < 22; i++) {
+        const u = shoot.age * 150 - i * 2;
+        if (u < 0) break;
+        const a = (1 - i / 22) * (1 - shoot.age / 0.9);
+        box(lc, `rgba(255,244,230,${a})`, shoot.x + u, shoot.y + u * 0.42, i < 3 ? 2 : 1, 1);
+      }
+    }
+
+    for (let i = 0; i < 4; i++) {
+      const x = ((i * 190 + t * (2 + i)) % (W + 160)) - 80;
+      const y = 40 + ((i * 29) % 52);
+      for (let j = 0; j < 4; j++) box(lc, "rgba(176,156,224,0.11)", x + j * 9 - 30, y + j * 2, 70 - j * 13, 2);
+    }
+
+    trees.forEach((tr, i) => {
+      lc.drawImage(tr.trunk, tr.x, tr.y);
+      sway(lc, tr.img, tr.x, tr.y, t, tr.phase, tr.img.height * 0.9, i < 2 ? 1.2 : 2.4);
+    });
+
+    for (let i = 0; i < 8; i++) butterfly(lc, i, t, true);
+    shore(lc);
+    [pane * 0.09, pane * 0.29, pane * 0.67].forEach((x) => stoneLantern(lc, Math.round(x), t));
+    bridge(lc, t);
+
+    glow(lc, cx, WATER_Y - 75, 112, "255,170,215", 0.2);
+    blob(lc, "#1C2240", cx, WATER_Y, 62, 9);
+    blob(lc, "#1F4A45", cx - 4, WATER_Y - 4, 50, 6);
+    blob(lc, "#34685A", cx - 14, WATER_Y - 7, 22, 2);
+    blob(lc, "#3A3F6B", cx + 55, WATER_Y - 1, 10, 5);
+    blob(lc, "#3A3F6B", cx - 58, WATER_Y - 1, 8, 4);
+    sway(lc, bonsai, cx - Math.round(BONSAI_W / 2), WATER_Y - BONSAI_H - 1, t, 0, BONSAI_H * 0.55, 1.6);
+    for (let i = 0; i < 8; i++) butterfly(lc, i, t, false);
+
+    ctx.clearRect(0, 0, W, PX_H);
+    ctx.drawImage(land, 0, 0);
+
+    const depth = PX_H - WATER_Y;
+    box(ctx, "#0A1030", 0, WATER_Y, W, depth);
+    for (let d = 0; d < depth; d++) {
+      const wave = Math.round(Math.sin(d * 0.55 - t * 2.1) * (0.4 + d * 0.032) + Math.sin(d * 0.21 + t * 1.3) * (d * 0.02));
+      const src = Math.max(0, WATER_Y - 1 - Math.floor(d * 1.08));
+      ctx.globalAlpha = 0.72 - (d / depth) * 0.34;
+      ctx.drawImage(land, 0, src, W, 1, wave, WATER_Y + d, W, 1);
+    }
+    ctx.globalAlpha = 1;
+    const shade = ctx.createLinearGradient(0, WATER_Y, 0, PX_H);
+    shade.addColorStop(0, "rgba(14,20,62,0.18)");
+    shade.addColorStop(1, "rgba(5,8,28,0.66)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, WATER_Y, W, depth);
+    box(ctx, "rgba(170,160,230,0.4)", 0, WATER_Y, W, 1);
+
+    for (let d = 8; d < depth; d += 3) {
+      const span = Math.max(3, 22 - Math.abs(d - 46) * 0.38 + Math.sin(t * 3 + d) * 4);
+      const x = moonX + Math.sin(t * 2 + d * 0.7) * 4;
+      box(ctx, `rgba(255,246,230,${0.5 - d / 300})`, x - span / 2, WATER_Y + d, Math.round(span), 1);
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 6; i++) {
+      const top = cx - 62 + i * 24;
+      const a = 0.035 + 0.025 * Math.sin(t * 0.9 + i * 2);
+      ctx.fillStyle = `rgba(255,190,220,${Math.max(0, a)})`;
+      ctx.beginPath();
+      ctx.moveTo(top, WATER_Y - 66);
+      ctx.lineTo(top + 6, WATER_Y - 66);
+      ctx.lineTo(top - 26, WATER_Y + 62);
+      ctx.lineTo(top - 44, WATER_Y + 62);
+      ctx.fill();
+    }
+    for (let i = 0; i < 90; i++) {
+      const a = Math.sin(t * (1.1 + (i % 5) * 0.23) + i * 4.7);
+      if (a < 0.25) continue;
+      const d = 4 + ((i * 37) % 70);
+      const x = cx - 30 + (((i * 61) % 150) - 75) * (0.55 + d / 110);
+      box(ctx, `rgba(255,196,222,${a * 0.4})`, x + Math.sin(t + i) * 2, WATER_Y + d, 2 + (i % 4), 1);
+    }
+    ctx.restore();
+
+    petals.forEach((p, i) => {
+      if (p.rest > 0) {
+        p.rest -= dt;
+        p.x += dt * 2;
+        if (p.rest <= 0) spawn(p, i % 3 === 0);
+      } else {
+        p.y += p.vy * dt;
+        p.x += (Math.sin(t * 1.6 + p.phase) * 11 - 2) * dt;
+        if (p.y >= p.land) {
+          p.rest = 1 + rand() * 2;
+          ripples.push({ x: p.x, y: p.land, r: 1, a: 0.5 });
+        }
+      }
+      ctx.globalAlpha = p.rest > 0 ? Math.min(1, p.rest) * 0.7 : 1;
+      const flat = p.rest > 0 || Math.sin(t * 4 + p.phase) > 0;
+      box(ctx, p.color, p.x, p.y, flat ? 2 : 1, flat ? 1 : 2);
+    });
+    ctx.globalAlpha = 1;
+    ripples = ripples.filter((rp) => rp.a > 0.03);
+    ripples.forEach((rp) => {
+      rp.r += 7 * dt;
+      rp.a -= 0.4 * dt;
+      const col = `rgba(255,205,228,${Math.max(0, rp.a)})`;
+      box(ctx, col, rp.x - rp.r, rp.y, 3, 1);
+      box(ctx, col, rp.x + rp.r - 2, rp.y, 3, 1);
+      box(ctx, col, rp.x - rp.r / 2, rp.y + 2, Math.round(rp.r), 1);
+    });
+  }
+
+  return { resize, render };
+}
+
 const ROUTES = [
   { name: "Goals", href: "/goals" },
   { name: "Study Hub", href: "/study" },
@@ -14,24 +609,14 @@ const ROUTES = [
   { name: "Journal", href: "/journal" },
 ];
 
-const LOTUS_PINKS = [
-  "#F9A8D4",
-  "#F472B6",
-  "#FBCFE8",
-  "#EC4899",
-  "#F9A8D4",
-  "#F5D0FE",
-  "#FDA4AF",
-];
-
 const WATER_LOTUS_SPOTS = [
-  { rx: 0.20, ry: 0.65 },
-  { rx: 0.78, ry: 0.64 },
-  { rx: 0.48, ry: 0.69 },
-  { rx: 0.18, ry: 0.79 },
-  { rx: 0.80, ry: 0.78 },
-  { rx: 0.35, ry: 0.86 },
-  { rx: 0.66, ry: 0.85 },
+  { rx: 0.20, ry: 0.68 },
+  { rx: 0.78, ry: 0.67 },
+  { rx: 0.48, ry: 0.72 },
+  { rx: 0.18, ry: 0.81 },
+  { rx: 0.80, ry: 0.80 },
+  { rx: 0.35, ry: 0.87 },
+  { rx: 0.66, ry: 0.86 },
 ];
 
 type LotusNode = {
@@ -40,36 +625,69 @@ type LotusNode = {
   rx: number;
   ry: number;
   phase: number;
-  scale: number;
   glow: number;
   hovered: boolean;
 };
 
-type FallingPetal = {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  phase: number;
-  color: string;
-};
+const LOTUS_SPRITE = [
+  "............................OOOOOOOO............................",
+  "............................OPLLLLPO............................",
+  "............................OLLLLPLO............................",
+  "........................OOOOLLLLPLLLOOOO........................",
+  "........................OPPLLLLPLLLLPLLO........................",
+  "........................OMLLLLPLLLLPLLLO........................",
+  "........................OPLLLPLLLLPLLLLO........................",
+  ".................OOO.OOOPPLLPLLLLPLLLLPPOOOOOO..................",
+  "...............OOPPPOOPPPPLPLLLLPLLLLPLPPMOPPPOO................",
+  "..............OPPPPPPOPPPMPLLLLPLLLLPLLMPPOPPPPPO...............",
+  "..............OPPPPPPOMMPPLLLLPLLLLPLLLPPPOPPPPPO...............",
+  "..............OPPPPMMOPPPPLLLPLLLLPLLLLPPPOPPMMPO...............",
+  "..............OPMMPPPOPPPPPPPMMPPPPPPPPPPPOMPPPPO...............",
+  "..............OPPPPPPOPPPPMMPPPPPPPPPPPMMPOPPPPPO...............",
+  "........OOO..OPPPPPPPRRMYYPPPYYYYYYPMMPYYORRPPPPPO..OOO.........",
+  "......OOMPPOOPPPPPPPMRROYYPPPYYYYYYPPPPYYPRRPPMMPPOOPPPOO.......",
+  ".....OPPPPPOPPPPPMMPPRRPYYPPPYYYYYYPPPPYYPRRMPPPPPPOPPPPMO......",
+  ".....OPPPPPPOPMMPPPPPRRPYYPMMPYYYYYPPPPYYMRRPPPPPPOPPMMPPO......",
+  ".....OPPPPPMOPPPPPPPPPRRMYYPPPPPPPPPPMYYPRRPPPPPPPOMPPPPPO......",
+  ".OOOOPPPMMPPOPPPPPPPPMRRPYYOPPPPPPMMOOYYPRRPPPPMMPOPPPPPPPOOOO..",
+  ".OPPPMMPPPPPPOPPPPMMPPRRPPYYOPPMMPPOPYYPPRRPMMPPPOPPPPPPPMMPPO..",
+  ".OMMPPPPPPPPPOPMMPPPPPPRRPYY.OPPPPOOPYYPRRMPPPPPPOPPPPMMPPPPPO..",
+  ".OPPPPPPPPPPMMOPPPPPPRPPRROYY.OPPO..YYMRRPRPPPPPOPPMMPPPPPPPPO..",
+  ".OPPPPPPPMMPPPPOPPPPPPRORR...YYOO.YY.OPRRRPPPPPOMMPPPPPPPPPPPO..",
+  ".OPPPPMMPPPPPPPPOPPMMOORPRR...........RRROOPPMOPPPPPPPPPPPMMPO..",
+  ".OPMMPPPPPPPPPPPMOOOOPPPPPORR.OOOO..RRPPPPMOOOPPPPPPPPPMMPPPPO..",
+  "..OPPPPPPPPPPMMPPPPOPPPPPPMOOOPPPPOOOPPMMPPPOPPPPPPPMMPPPPPPO...",
+  "...OPPPPPPMMPPPPPPPOPPPMMPPPPPPPPPPPMMPPPPPPOPPPPMMPPPPPPPPO....",
+  "....OPPMMPPPPPPPPPOPMMPPPPPPPPPPPMMPPPPPPPPPOPMMPPPPPPPPPPO.....",
+  "....OMMMPPPPPMMPPMOPMMPPPPPMMPMMPPMMPPPPPMMMMOPPMMPPPPPMMMO.....",
+  "....OMMPPPPPMMMMPOPMMPPPPPMMMPPPPMMPPPPPMMPPPOPMMPPPPMMMPPO.....",
+  ".....OPPPPPMMPPPPOMMPPLPMMMPLPPPMMLPPMMMLPPPOPMMPPMMPMMPPO......",
+  ".....OPPMMMMPSPPPMOPPMMSMLPPSPPLMSMMPLMMPPPSOMMMMPPPMMPPPO......",
+  "......OSPMMPSPPPMMOMPPSMMPPSPPMMMPPPPMMPPPSOMMPSPPPMMPPPO.......",
+  "......KOMMPSPPPMMPPOPSMMPPSPMMMSPPPPMMPPPMOMMPSPPPMMPPMO........",
+  ".....KHHOPSPMMMMPPPOOMMPPMMPMMSPPPPMMPMMSPOOPSPPPMMMMPOKKK......",
+  "...KKGGGGOOOOMMPPOOKOMMMSPPMMSPPPPMMMPPSPOKKOOPPMMOOOOGGGGK.....",
+  "..KGGGGGGGGHHOOOOGGGKOPSPPMMSPPPMMMPPPSPOGGGGHOOOOGGGGGGGGGK....",
+  "..KGGGGGGHHGGGGGGGGGGGOPPMMSPMMPMMPPPSPOGGGHHGGGGGGGGGGGGGGGK...",
+  "..KGGGGHHGGGGGGGGGGGGGGOOMMMPPPMMPPPSPMOGHHGGGGGGGGGGGGGGGHHGK..",
+  "..KGGHHGGGGGGGGGGGGGGGHHGOPPPPMMPPPSMMOHHGGGGGGGGGGGGGGGHHGGGK..",
+  "..KHHGGGGGGGGGGGGGGGHHGGGGOPPMMPPMMPMOHGGGGGGGGGGGGGGGHHGGGGGK..",
+  "..KHHHHHHHHHHHHHHHHHHHHHHHHOOMMMPSPOOHHHHHHHHHHHHHHHHHHHHHHHHK..",
+  "..KGGGGGGGGGGGGGHHGGGGGGGGGGGOPPSPOGGGGGGGGGGGGGGGHHGGGGGGGGGK..",
+  "...KTTTTTTTTTTHHTTTTTTTTTTTTTTOSPOTTTTTTTTTTTTTTHHTTTTTTTTTTK...",
+  "....KKTTTTTTHHTTTTTTTTTTTTTTTHHOOTTTTTTTTTTTTTHHTTTTTTTTTTKK....",
+  "......KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK......",
+  "................................................................",
+];
 
-type WaterRipple = { x: number; y: number; r: number; maxR: number; alpha: number };
-
-// Deterministic pixel-cluster scatter for rich cherry blossom foliage
-const PIXEL_CLUSTERS = Array.from({ length: 160 }, (_, idx) => {
-  const a = (idx * 137.508 * Math.PI) / 180;
-  const d = Math.sqrt((idx + 0.5) / 160);
-  const colors = ["#FFF5F9", "#FBCFE8", "#F9A8D4", "#F472B6", "#DB2777", "#9D174D"];
-  return {
-    ox: Math.cos(a) * d,
-    oy: Math.sin(a) * d * 0.58,
-    w: 3 + (idx % 4),
-    h: 2 + (idx % 3),
-    color: colors[idx % colors.length],
-  };
-});
-
+function shadeHex(hex: string, factor: number): string {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return hex;
+  const r = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * factor)));
+  const g = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * factor)));
+  const b = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * factor)));
+  return `rgb(${r},${g},${b})`;
+}
 export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backgroundOnly?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -84,11 +702,7 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
   const draggingIdxRef = useRef<number | null>(null);
   const draggedMovedRef = useRef<boolean>(false);
   const moveHoverIdxRef = useRef<number | null>(null);
-  const rafRef = useRef<number | null>(null);
-  const lastFrameRef = useRef<number>(0);
   const lotusesRef = useRef<LotusNode[]>([]);
-  const petalsRef = useRef<FallingPetal[]>([]);
-  const ripplesRef = useRef<WaterRipple[]>([]);
 
   useEffect(() => {
     themeRef.current = loadKoiTheme();
@@ -101,42 +715,18 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
   }, []);
 
   useEffect(() => {
-    const canvas = canvasRef.current!;
-    const container = containerRef.current!;
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
     if (!canvas || !container) return;
-    const mainCtx = canvas.getContext("2d")!;
-
-    // Offscreen low-res pixel-art canvas scaled cleanly with nearest-neighbor (imageSmoothingEnabled = false)
-    const pxCanvas = document.createElement("canvas");
-    const ctx = pxCanvas.getContext("2d")!;
-    const PX_H = 270;
-    let PX_W = 480;
-
+    const main = canvas.getContext("2d")!;
+    const [px, ctx] = makeCanvas(1, PX_H);
+    const scene = createSakuraScene();
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let raf = 0;
+    let last = 0;
+    let sceneW = 0;
     let width = 0;
     let height = 0;
-    let sceneW = 0;
-
-    function resize() {
-      const rect = container.getBoundingClientRect();
-      width = rect.width;
-      height = rect.height;
-      sceneW = typeof window !== "undefined" ? Math.max(width, window.innerWidth) : width;
-      const aspect = Math.max(0.5, sceneW / Math.max(1, height));
-      PX_W = Math.max(240, Math.round(PX_H * aspect));
-
-      pxCanvas.width = PX_W;
-      pxCanvas.height = PX_H;
-
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.max(1, Math.floor(sceneW * dpr));
-      canvas.height = Math.max(1, Math.floor(height * dpr));
-      canvas.style.width = `${sceneW}px`;
-      canvas.style.height = `${height}px`;
-      mainCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      mainCtx.imageSmoothingEnabled = false;
-    }
-    resize();
-    window.addEventListener("resize", resize);
 
     let savedSpots = WATER_LOTUS_SPOTS;
     try {
@@ -153,19 +743,8 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
       rx: savedSpots[i]?.rx ?? WATER_LOTUS_SPOTS[i].rx,
       ry: savedSpots[i]?.ry ?? WATER_LOTUS_SPOTS[i].ry,
       phase: i * 1.1,
-      scale: 0.96 + (i % 3) * 0.08,
       glow: 0,
       hovered: false,
-    }));
-
-    const petalColors = ["#FFF5F9", "#FBCFE8", "#F9A8D4", "#F472B6"];
-    petalsRef.current = Array.from({ length: 55 }, (_, i) => ({
-      x: (i * 37) % 480,
-      y: (i * 23) % 190,
-      vx: -3 + (i % 7),
-      vy: 7 + (i % 6) * 1.4,
-      phase: i * 0.8,
-      color: petalColors[i % petalColors.length],
     }));
 
     const onMoveToggle = (e: Event) => {
@@ -175,15 +754,15 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
     const onContainerPointerDown = (e: PointerEvent) => {
       if (!moveModeRef.current) return;
       const rect = container.getBoundingClientRect();
-      const px = e.clientX - rect.left;
-      const py = e.clientY - rect.top;
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
       const padX = Math.min(72, rect.width * 0.18);
       let closestIdx: number | null = null;
       let closestDist = 48;
       lotusesRef.current.forEach((l, idx) => {
         const lx = Math.min(rect.width - padX, Math.max(padX, rect.width * l.rx));
-        const ly = Math.min(rect.height - 96, Math.max(rect.height * 0.58, rect.height * l.ry));
-        const d = Math.hypot(px - lx, py - ly);
+        const ly = Math.min(rect.height - 96, Math.max(rect.height * 0.62, rect.height * l.ry));
+        const d = Math.hypot(mx - lx, my - ly);
         if (d < closestDist) {
           closestDist = d;
           closestIdx = idx;
@@ -197,15 +776,15 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
     const onPointerMove = (e: PointerEvent) => {
       if (moveModeRef.current && draggingIdxRef.current === null) {
         const rect = container.getBoundingClientRect();
-        const px = e.clientX - rect.left;
-        const py = e.clientY - rect.top;
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
         const padX = Math.min(72, rect.width * 0.18);
         let found: number | null = null;
         let bestDist = 48;
         lotusesRef.current.forEach((l, idx) => {
           const lx = Math.min(rect.width - padX, Math.max(padX, rect.width * l.rx));
-          const ly = Math.min(rect.height - 96, Math.max(rect.height * 0.58, rect.height * l.ry));
-          const d = Math.hypot(px - lx, py - ly);
+          const ly = Math.min(rect.height - 96, Math.max(rect.height * 0.62, rect.height * l.ry));
+          const d = Math.hypot(mx - lx, my - ly);
           if (d < bestDist) {
             bestDist = d;
             found = idx;
@@ -225,7 +804,7 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
       const l = lotusesRef.current[draggingIdxRef.current];
       if (!l) return;
       l.rx = Math.min(0.88, Math.max(0.12, (e.clientX - rect.left) / rect.width));
-      l.ry = Math.min(0.88, Math.max(0.58, (e.clientY - rect.top) / rect.height));
+      l.ry = Math.min(0.89, Math.max(0.62, (e.clientY - rect.top) / rect.height));
     };
     const onPointerUp = () => {
       if (draggingIdxRef.current !== null) {
@@ -239,527 +818,127 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
     container.addEventListener("pointerdown", onContainerPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
-    const stars = Array.from({ length: 90 }, (_, idx) => ({
-      rx: ((idx * 73) % 100) / 100,
-      ry: ((idx * 41) % 48) / 100,
-      big: idx % 7 === 0,
-      phase: idx * 0.8,
-    }));
 
-    function drawPixelMoon(mx: number, my: number, r: number) {
-      const x0 = Math.round(mx);
-      const y0 = Math.round(my);
-      // Soft stepped twilight aura rings
-      [
-        [r + 22, "rgba(251, 207, 232, 0.08)"],
-        [r + 12, "rgba(253, 242, 248, 0.16)"],
-        [r + 5, "rgba(255, 251, 245, 0.28)"],
-      ].forEach(([rad, col]) => {
-        ctx.fillStyle = col as string;
-        ctx.beginPath();
-        ctx.arc(x0, y0, rad as number, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      // Pixel-stepped full moon disc
-      for (let dy = -r; dy <= r; dy++) {
-        const span = Math.floor(Math.sqrt(r * r - dy * dy));
-        ctx.fillStyle = dy > r * 0.45 ? "#FDE68A" : "#FFFDF7";
-        ctx.fillRect(x0 - span, y0 + dy, span * 2, 1);
-      }
-      // Subtle pixel lunar craters (inspired by image_aAjXvD)
-      ctx.fillStyle = "rgba(219, 39, 119, 0.18)";
-      ctx.fillRect(x0 - Math.round(r * 0.35), y0 + Math.round(r * 0.15), 5, 5);
-      ctx.fillRect(x0 + Math.round(r * 0.12), y0 + Math.round(r * 0.32), 4, 4);
-      ctx.fillStyle = "rgba(148, 163, 184, 0.22)";
-      ctx.fillRect(x0 - Math.round(r * 0.22), y0 - Math.round(r * 0.28), 7, 5);
-      ctx.fillRect(x0 + Math.round(r * 0.2), y0 - Math.round(r * 0.1), 6, 6);
-    }
-
-    function drawJapaneseCastle(cx: number, baseY: number) {
-      const x = Math.round(cx);
-      const y = Math.round(baseY);
-      // Stone foundation wall (ishigaki)
-      ctx.fillStyle = "#26293A";
-      ctx.beginPath();
-      ctx.moveTo(x - 34, y);
-      ctx.lineTo(x - 28, y - 16);
-      ctx.lineTo(x + 28, y - 16);
-      ctx.lineTo(x + 34, y);
-      ctx.closePath();
-      ctx.fill();
-
-      // 4 tiered castle keeps with sweeping tiled roofs & warm lit shoji windows (inspired by image_OgHtaJ)
-      const tiers = [
-        { w: 52, h: 13, dy: -16 },
-        { w: 40, h: 12, dy: -31 },
-        { w: 28, h: 11, dy: -45 },
-        { w: 18, h: 10, dy: -58 },
-      ];
-      tiers.forEach((tier, idx) => {
-        const ty = y + tier.dy;
-        // White plaster walls
-        ctx.fillStyle = "#474B66";
-        ctx.fillRect(x - Math.round(tier.w * 0.38), ty - tier.h, Math.round(tier.w * 0.76), tier.h);
-        // Warm lit shoji windows
-        ctx.fillStyle = "#FDE047";
-        const winCols = idx === 0 ? [-12, -4, 4, 10] : idx === 1 ? [-8, 0, 7] : [-4, 3];
-        winCols.forEach((wx) => {
-          ctx.fillRect(x + wx, ty - tier.h + 4, 3, 4);
-        });
-        // Sweeping dark slate tiled roof with upturned eaves
-        ctx.fillStyle = "#181B2C";
-        ctx.beginPath();
-        ctx.moveTo(x - Math.round(tier.w * 0.58), ty - tier.h + 1);
-        ctx.quadraticCurveTo(x, ty - tier.h - 6, x + Math.round(tier.w * 0.58), ty - tier.h + 1);
-        ctx.lineTo(x + Math.round(tier.w * 0.42), ty - tier.h - 5);
-        ctx.quadraticCurveTo(x, ty - tier.h - 9, x - Math.round(tier.w * 0.42), ty - tier.h - 5);
-        ctx.closePath();
-        ctx.fill();
-      });
-
-      // Golden shachihoko roof finials on top ridge
-      ctx.fillStyle = "#FBBF24";
-      ctx.fillRect(x - 7, y - 73, 2, 4);
-      ctx.fillRect(x + 5, y - 73, 2, 4);
-    }
-
-    function drawShrineHall(sx: number, baseY: number) {
-      const x = Math.round(sx);
-      const y = Math.round(baseY);
-      ctx.fillStyle = "#2A2E42";
-      ctx.fillRect(x - 28, y - 14, 56, 14);
-      // Warm lantern windows
-      ctx.fillStyle = "#FDE047";
-      ctx.fillRect(x - 22, y - 9, 4, 5);
-      ctx.fillRect(x + 18, y - 9, 4, 5);
-      // Shrine entrance & white noren banner
-      ctx.fillStyle = "#151826";
-      ctx.fillRect(x - 8, y - 11, 16, 11);
-      ctx.fillStyle = "#E2E8F0";
-      ctx.fillRect(x - 7, y - 10, 14, 3);
-      // Teal-slate shrine roof
-      ctx.fillStyle = "#1B3B48";
-      ctx.beginPath();
-      ctx.moveTo(x - 34, y - 14);
-      ctx.lineTo(x, y - 25);
-      ctx.lineTo(x + 34, y - 14);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    function drawCrimsonBridge(bx: number, waterY: number) {
-      const x = Math.round(bx);
-      const y = Math.round(waterY);
-      // Support pilings entering the water
-      ctx.fillStyle = "#3B1219";
-      [-22, -8, 8, 22].forEach((ox) => {
-        ctx.fillRect(x + ox, y - 10, 2, 16);
-      });
-      // Crimson arched bridge deck & handrails (inspired by image_aAjXvD)
-      ctx.strokeStyle = "#881337";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(x, y + 14, 36, Math.PI * 1.18, Math.PI * 1.82);
-      ctx.stroke();
-
-      ctx.strokeStyle = "#F43F5E";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(x, y + 8, 36, Math.PI * 1.18, Math.PI * 1.82);
-      ctx.stroke();
-
-      // Bridge railing posts
-      ctx.fillStyle = "#FB7185";
-      [-24, -12, 0, 12, 24].forEach((ox) => {
-        const yArc = Math.round(y + 14 - Math.sqrt(Math.max(0, 36 * 36 - ox * ox)));
-        ctx.fillRect(x + ox, yArc - 6, 1, 6);
-      });
-    }
-    function drawPixelBlossomCluster(cx: number, cy: number, rx: number, ry: number) {
-      PIXEL_CLUSTERS.forEach((c) => {
-        const px = Math.round(cx + c.ox * rx);
-        const py = Math.round(cy + c.oy * ry);
-        ctx.fillStyle = c.color;
-        ctx.fillRect(px, py, c.w, c.h);
-      });
-    }
-
-    function drawPixelBonsai(bx: number, waterY: number, t: number) {
-      const x = Math.round(bx);
-      const y = Math.round(waterY - 4);
-      // Cedar stand at the water's edge
-      ctx.fillStyle = "#291512";
-      ctx.fillRect(x - 26, y + 2, 52, 3);
-      ctx.fillRect(x - 20, y + 5, 4, 6);
-      ctx.fillRect(x + 16, y + 5, 4, 6);
-
-      // Earthenware pot & green moss mound
-      ctx.fillStyle = "#4A201E";
-      ctx.fillRect(x - 16, y - 3, 32, 5);
-      ctx.fillStyle = "#3F6236";
-      ctx.fillRect(x - 14, y - 5, 28, 3);
-
-      // Gnarled pixel bonsai trunk & branches
-      ctx.strokeStyle = "#1F1112";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(x, y - 4);
-      ctx.bezierCurveTo(x - 10, y - 14, x + 12, y - 24, x - 3, y - 36);
-      ctx.stroke();
-
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(x - 2, y - 20);
-      ctx.lineTo(x - 22, y - 30);
-      ctx.moveTo(x + 2, y - 26);
-      ctx.lineTo(x + 24, y - 34);
-      ctx.stroke();
-
-      const sway = Math.round(Math.sin(t * 1.4) * 1.2);
-      drawPixelBlossomCluster(x + sway, y - 42, 34, 18);
-    }
-
-    function drawPixelBankTree(tx: number, baseY: number, scale: number, t: number) {
-      const x = Math.round(tx);
-      const y = Math.round(baseY);
-      ctx.strokeStyle = "#1A0F12";
-      ctx.lineWidth = Math.max(2, Math.round(4 * scale));
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.round(2 * scale), y - Math.round(28 * scale));
-      ctx.moveTo(x, y - Math.round(14 * scale));
-      ctx.lineTo(x - Math.round(16 * scale), y - Math.round(25 * scale));
-      ctx.moveTo(x, y - Math.round(18 * scale));
-      ctx.lineTo(x + Math.round(18 * scale), y - Math.round(28 * scale));
-      ctx.stroke();
-
-      const sway = Math.round(Math.sin(t * 1.2 + tx * 0.05) * 1.2);
-      drawPixelBlossomCluster(x + sway, y - Math.round(33 * scale), Math.round(32 * scale), Math.round(17 * scale));
-    }
-
-    function drawOverhangingBoughs(t: number) {
-      const sway = Math.round(Math.sin(t * 1.1) * 1.5);
-      // Upper-left & upper-right overhanging sakura branches framing the night sky (inspired by image_aAjXvD & image_wU-eS8)
-      ctx.strokeStyle = "#160C12";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(-4, 24);
-      ctx.quadraticCurveTo(38, 30, 74, 18);
-      ctx.moveTo(32, 26);
-      ctx.lineTo(58, 42);
-      ctx.stroke();
-      drawPixelBlossomCluster(36 + sway, 22, 46, 22);
-      drawPixelBlossomCluster(72 + sway, 16, 28, 14);
-    }
-
-    function drawPixelScene(t: number) {
-      const waterY = Math.round(PX_H * 0.56);
-      const leftPaneRatio = Math.min(1, width / Math.max(1, sceneW));
-      const paneW = Math.round(PX_W * leftPaneRatio);
-
-      // Clear offscreen pixel layer to transparent so smooth full-res sky/water gradients show cleanly underneath
-      ctx.clearRect(0, 0, PX_W, PX_H);
-
-      // Crisp 1px & 2px twinkling pixel stars
-      stars.forEach((st) => {
-        const on = Math.sin(t * 2.4 + st.phase) > -0.35;
-        if (!on) return;
-        ctx.fillStyle = st.big ? "#FFFBEB" : "rgba(255, 250, 240, 0.72)";
-        const sx = Math.round(PX_W * st.rx);
-        const sy = Math.round(PX_H * st.ry);
-        ctx.fillRect(sx, sy, st.big ? 2 : 1, st.big ? 2 : 1);
-      });
-
-      // Dramatic full moon positioned on the right (behind right panel, revealed when panel is hidden!)
-      const moonX = PX_W > paneW + 30 ? paneW + Math.round((PX_W - paneW) * 0.56) : Math.round(PX_W * 0.82);
-      const moonY = Math.round(PX_H * 0.24);
-      drawPixelMoon(moonX, moonY, 28);
-
-      // Layered pixel mountains & pine ridge silhouettes
-      ctx.fillStyle = "#111430";
-      ctx.beginPath();
-      ctx.moveTo(0, waterY);
-      ctx.lineTo(0, Math.round(PX_H * 0.38));
-      ctx.lineTo(Math.round(PX_W * 0.22), Math.round(PX_H * 0.27));
-      ctx.lineTo(Math.round(PX_W * 0.48), Math.round(PX_H * 0.39));
-      ctx.lineTo(Math.round(PX_W * 0.76), Math.round(PX_H * 0.26));
-      ctx.lineTo(PX_W, Math.round(PX_H * 0.36));
-      ctx.lineTo(PX_W, waterY);
-      ctx.closePath();
-      ctx.fill();
-
-      // Japanese Shrine on left, Grand Japanese Castle on right, plus castle on right continuation
-      drawShrineHall(Math.round(paneW * 0.28), waterY - 4);
-      drawJapaneseCastle(Math.round(paneW * 0.76), waterY - 4);
-      if (PX_W > paneW + 30) {
-        drawJapaneseCastle(paneW + Math.round((PX_W - paneW) * 0.32), waterY - 4);
-      }
-
-      // Subtle, soft water shimmer beneath moon & bonsai (without harsh striped lines)
-      const bonsaiX = Math.round(paneW * 0.50);
-      for (let row = 0; row < 14; row++) {
-        const ry = waterY + 5 + row * 7;
-        const wave = Math.round(Math.sin(t * 2.0 + row * 0.7) * 3);
-        const moonSpan = Math.max(4, Math.round(20 - row * 1.1));
-        ctx.fillStyle = `rgba(255, 251, 235, ${Math.max(0.02, 0.14 - row * 0.009)})`;
-        ctx.fillRect(moonX - moonSpan + wave, ry, moonSpan * 2, 1);
-
-        const pinkSpan = Math.max(3, Math.round(15 - row * 0.9));
-        ctx.fillStyle = `rgba(244, 114, 182, ${Math.max(0.02, 0.11 - row * 0.007)})`;
-        ctx.fillRect(bonsaiX - pinkSpan - wave, ry, pinkSpan * 2, 1);
-      }
-
-      // Dark mossy shoreline embankment & rocks
-      ctx.fillStyle = "#0F1E24";
-      ctx.fillRect(0, waterY - 5, PX_W, 7);
-      ctx.fillStyle = "#1E3A2F";
-      for (let rx = 4; rx < PX_W; rx += 14) {
-        ctx.fillRect(rx, waterY - 6, 8, 2);
-      }
-
-      // Flanking cherry blossom trees, crimson arched bridge, overhanging boughs & center bonsai
-      drawPixelBankTree(Math.round(paneW * 0.13), waterY - 4, 1.0, t);
-      drawCrimsonBridge(Math.round(paneW * 0.82), waterY - 2);
-      drawPixelBankTree(Math.round(paneW * 0.92), waterY - 4, 0.92, t);
-      if (PX_W > paneW + 30) {
-        drawPixelBankTree(paneW + Math.round((PX_W - paneW) * 0.18), waterY - 4, 1.0, t);
-        drawPixelBankTree(paneW + Math.round((PX_W - paneW) * 0.84), waterY - 4, 0.95, t);
-      }
-      drawPixelBonsai(bonsaiX, waterY, t);
-      drawOverhangingBoughs(t);
-    }
-    function resolveLotusColor(idx: number, t: number): { isDefault: boolean; color: string } {
-      const cfg = themeRef.current;
-      if (cfg.mode === "default") return { isDefault: true, color: "#F48FB1" };
-      return { isDefault: false, color: resolveKoiColor(cfg, idx, t) };
-    }
-
-    // 32x25 exact pixel-art lotus on green lily pad sprite
-    // . = transparent, O = dark outline, L = light petal, M = mid petal (customizable), D = deep shade,
-    // Y = golden stamen, R = coral stamen tip, K = dark pad outline, G = emerald pad, H = bright pad highlight
-    // 40x28 exact pixel-art replica of reference lotus on split emerald lily pad
-    // O = dark magenta-brown outline, L = pale blossom highlight, M = mid pink petal (customizable),
-    // D = deep rose petal fold, Y = bright yellow stamen, R = orange-red stamen tip,
-    // K = dark forest pad outline, G = emerald lily pad, H = lime pad highlight
-    // 64x48 hand-built lotus sprite: layered stepped petals, arched golden stamens and lily pad.
-    // . transparent; O petal outline; P petal base; L highlight; M/S/D pink folds;
-    // Y/R yellow-orange center; K/G/H/T layered lily-pad greens.
-    const LOTUS_SPRITE = [
-      "............................OOOOOOOO............................",
-      "............................OPLLLLPO............................",
-      "............................OLLLLPLO............................",
-      "........................OOOOLLLLPLLLOOOO........................",
-      "........................OPPLLLLPLLLLPLLO........................",
-      "........................OMLLLLPLLLLPLLLO........................",
-      "........................OPLLLPLLLLPLLLLO........................",
-      ".................OOO.OOOPPLLPLLLLPLLLLPPOOOOOO..................",
-      "...............OOPPPOOPPPPLPLLLLPLLLLPLPPMOPPPOO................",
-      "..............OPPPPPPOPPPMPLLLLPLLLLPLLMPPOPPPPPO...............",
-      "..............OPPPPPPOMMPPLLLLPLLLLPLLLPPPOPPPPPO...............",
-      "..............OPPPPMMOPPPPLLLPLLLLPLLLLPPPOPPMMPO...............",
-      "..............OPMMPPPOPPPPPPPMMPPPPPPPPPPPOMPPPPO...............",
-      "..............OPPPPPPOPPPPMMPPPPPPPPPPPMMPOPPPPPO...............",
-      "........OOO..OPPPPPPPRRMYYPPPYYYYYYPMMPYYORRPPPPPO..OOO.........",
-      "......OOMPPOOPPPPPPPMRROYYPPPYYYYYYPPPPYYPRRPPMMPPOOPPPOO.......",
-      ".....OPPPPPOPPPPPMMPPRRPYYPPPYYYYYYPPPPYYPRRMPPPPPPOPPPPMO......",
-      ".....OPPPPPPOPMMPPPPPRRPYYPMMPYYYYYPPPPYYMRRPPPPPPOPPMMPPO......",
-      ".....OPPPPPMOPPPPPPPPPRRMYYPPPPPPPPPPMYYPRRPPPPPPPOMPPPPPO......",
-      ".OOOOPPPMMPPOPPPPPPPPMRRPYYOPPPPPPMMOOYYPRRPPPPMMPOPPPPPPPOOOO..",
-      ".OPPPMMPPPPPPOPPPPMMPPRRPPYYOPPMMPPOPYYPPRRPMMPPPOPPPPPPPMMPPO..",
-      ".OMMPPPPPPPPPOPMMPPPPPPRRPYY.OPPPPOOPYYPRRMPPPPPPOPPPPMMPPPPPO..",
-      ".OPPPPPPPPPPMMOPPPPPPRPPRROYY.OPPO..YYMRRPRPPPPPOPPMMPPPPPPPPO..",
-      ".OPPPPPPPMMPPPPOPPPPPPRORR...YYOO.YY.OPRRRPPPPPOMMPPPPPPPPPPPO..",
-      ".OPPPPMMPPPPPPPPOPPMMOORPRR...........RRROOPPMOPPPPPPPPPPPMMPO..",
-      ".OPMMPPPPPPPPPPPMOOOOPPPPPORR.OOOO..RRPPPPMOOOPPPPPPPPPMMPPPPO..",
-      "..OPPPPPPPPPPMMPPPPOPPPPPPMOOOPPPPOOOPPMMPPPOPPPPPPPMMPPPPPPO...",
-      "...OPPPPPPMMPPPPPPPOPPPMMPPPPPPPPPPPMMPPPPPPOPPPPMMPPPPPPPPO....",
-      "....OPPMMPPPPPPPPPOPMMPPPPPPPPPPPMMPPPPPPPPPOPMMPPPPPPPPPPO.....",
-      "....OMMMPPPPPMMPPMOPMMPPPPPMMPMMPPMMPPPPPMMMMOPPMMPPPPPMMMO.....",
-      "....OMMPPPPPMMMMPOPMMPPPPPMMMPPPPMMPPPPPMMPPPOPMMPPPPMMMPPO.....",
-      ".....OPPPPPMMPPPPOMMPPLPMMMPLPPPMMLPPMMMLPPPOPMMPPMMPMMPPO......",
-      ".....OPPMMMMPSPPPMOPPMMSMLPPSPPLMSMMPLMMPPPSOMMMMPPPMMPPPO......",
-      "......OSPMMPSPPPMMOMPPSMMPPSPPMMMPPPPMMPPPSOMMPSPPPMMPPPO.......",
-      "......KOMMPSPPPMMPPOPSMMPPSPMMMSPPPPMMPPPMOMMPSPPPMMPPMO........",
-      ".....KHHOPSPMMMMPPPOOMMPPMMPMMSPPPPMMPMMSPOOPSPPPMMMMPOKKK......",
-      "...KKGGGGOOOOMMPPOOKOMMMSPPMMSPPPPMMMPPSPOKKOOPPMMOOOOGGGGK.....",
-      "..KGGGGGGGGHHOOOOGGGKOPSPPMMSPPPMMMPPPSPOGGGGHOOOOGGGGGGGGGK....",
-      "..KGGGGGGHHGGGGGGGGGGGOPPMMSPMMPMMPPPSPOGGGHHGGGGGGGGGGGGGGGK...",
-      "..KGGGGHHGGGGGGGGGGGGGGOOMMMPPPMMPPPSPMOGHHGGGGGGGGGGGGGGGHHGK..",
-      "..KGGHHGGGGGGGGGGGGGGGHHGOPPPPMMPPPSMMOHHGGGGGGGGGGGGGGGHHGGGK..",
-      "..KHHGGGGGGGGGGGGGGGHHGGGGOPPMMPPMMPMOHGGGGGGGGGGGGGGGHHGGGGGK..",
-      "..KHHHHHHHHHHHHHHHHHHHHHHHHOOMMMPSPOOHHHHHHHHHHHHHHHHHHHHHHHHK..",
-      "..KGGGGGGGGGGGGGHHGGGGGGGGGGGOPPSPOGGGGGGGGGGGGGGGHHGGGGGGGGGK..",
-      "...KTTTTTTTTTTHHTTTTTTTTTTTTTTOSPOTTTTTTTTTTTTTTHHTTTTTTTTTTK...",
-      "....KKTTTTTTHHTTTTTTTTTTTTTTTHHOOTTTTTTTTTTTTTHHTTTTTTTTTTKK....",
-      "......KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK......",
-      "................................................................",
-    ];
-
-    function shadeHex(hex: string, factor: number): string {
-      const clean = hex.replace("#", "");
-      if (clean.length !== 6) return hex;
-      const r = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * factor)));
-      const g = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * factor)));
-      const b = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * factor)));
-      return `rgb(${r},${g},${b})`;
-    }
-
-    function drawPixelLotus(l: LotusNode, t: number, dt: number) {
+    const drawLotuses = (t: number, dt: number) => {
       if (backgroundOnly) return;
-      const { isDefault, color: midColor } = resolveLotusColor(l.i, t);
-      const dotEl = dotRefs.current[l.i];
-      if (dotEl) {
-        dotEl.style.backgroundColor = midColor;
-        dotEl.style.boxShadow = `0 0 8px ${midColor}`;
-      }
-
-      l.glow += ((l.hovered ? 1 : 0) - l.glow) * Math.min(1, dt * 7);
-
-      const scaleX = PX_W / Math.max(1, sceneW);
+      const scaleX = px.width / Math.max(1, sceneW);
       const scaleY = PX_H / Math.max(1, height);
       const padX = Math.min(72, width * 0.18);
-      const screenLx = Math.min(width - padX, Math.max(padX, width * l.rx));
-      const screenLy = Math.min(height - 96, Math.max(height * 0.58, height * l.ry)) + Math.sin(t * 1.6 + l.phase) * 3;
-
-      const lx = Math.round(screenLx * scaleX);
-      const ly = Math.round(screenLy * scaleY);
-
-      if (l.glow > 0.05) {
-        ctx.fillStyle = `rgba(251, 207, 232, ${0.34 * l.glow})`;
-        ctx.beginPath();
-        ctx.arc(lx, ly - 4, 20, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Soft water shadow under lily pad
-      ctx.fillStyle = "rgba(3, 7, 18, 0.5)";
-      ctx.fillRect(lx - 16, ly + 6, 32, 3);
-
-      const palette: Record<string, string> = {
-        O: isDefault ? "#E94E70" : shadeHex(midColor, 0.55),
-        P: isDefault ? "#F9D8E2" : shadeHex(midColor, 1.22),
-        L: isDefault ? "#FFF0F3" : shadeHex(midColor, 1.38),
-        M: midColor,
-        S: shadeHex(midColor, 0.85),
-        D: shadeHex(midColor, 0.68),
-        Y: "#FFDC1A",
-        R: "#FF8500",
-        K: "#0D2B1B",
-        G: "#1B5E38",
-        H: "#287A4A",
-        T: "#134227",
-      };
-
-      const spriteW = LOTUS_SPRITE[0]?.length ?? 64;
-      const spriteH = LOTUS_SPRITE.length;
-      const spCanvas = document.createElement("canvas");
-      spCanvas.width = spriteW;
-      spCanvas.height = spriteH;
-      const spCtx = spCanvas.getContext("2d")!;
-
-      for (let r = 0; r < spriteH; r++) {
-        const row = LOTUS_SPRITE[r];
-        for (let c = 0; c < row.length; c++) {
-          const ch = row[c];
-          if (ch === ".") continue;
-          const col = palette[ch];
-          if (!col) continue;
-          spCtx.fillStyle = col;
-          spCtx.fillRect(c, r, 1, 1);
-        }
-      }
-
-      const drawW = Math.round(spriteW * 0.62);
-      const drawH = Math.round(spriteH * 0.62);
-      const startX = lx - Math.floor(drawW / 2);
-      const startY = ly - drawH + 6;
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(spCanvas, startX, startY, drawW, drawH);
-
-      // Position route badge cleanly above the scaled lotus crown
-      const el = badgeRefs.current[l.i];
-      if (el) {
-        const clampedLeft = Math.min(width - 66, Math.max(66, screenLx));
-        el.style.left = `${clampedLeft}px`;
-        el.style.top = `${Math.max(76, screenLy - 38)}px`;
-        el.style.transform = "translate(-50%, -100%)";
-        el.style.opacity = l.hovered ? "1" : "0.95";
-        el.style.display = "block";
-      }
-    }
-
-    function loop(now = 0) {
-      if (!lastFrameRef.current) lastFrameRef.current = now;
-      const dt = Math.min(0.05, (now - lastFrameRef.current) * 0.001);
-      lastFrameRef.current = now;
-      const t = now * 0.001;
-
-      ctx.clearRect(0, 0, PX_W, PX_H);
-      drawPixelScene(t);
-
-      // Pixel sakura petals drifting down into the water & creating stepped ripples
-      const waterY = Math.round(PX_H * 0.57);
-      petalsRef.current.forEach((pt) => {
-        pt.x += (pt.vx + Math.sin(t * 1.6 + pt.phase) * 5) * dt;
-        pt.y += pt.vy * dt;
-        if (pt.y > waterY + ((pt.phase * 17) % 65)) {
-          ripplesRef.current.push({ x: Math.round(pt.x), y: Math.round(pt.y), r: 1, maxR: 8, alpha: 0.45 });
-          pt.y = 14 + (pt.phase * 11) % 55;
-          pt.x = (pt.x + 73) % PX_W;
-        }
-        ctx.fillStyle = pt.color;
-        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 2, 1);
-      });
-
-      for (let i = ripplesRef.current.length - 1; i >= 0; i--) {
-        const rp = ripplesRef.current[i];
-        rp.r += 5 * dt;
-        rp.alpha -= 0.35 * dt;
-        if (rp.r >= rp.maxR || rp.alpha <= 0.02) {
-          ripplesRef.current.splice(i, 1);
-          continue;
-        }
-        const rw = Math.round(rp.r);
-        ctx.fillStyle = `rgba(251, 207, 232, ${rp.alpha})`;
-        ctx.fillRect(rp.x - rw, rp.y, rw * 2, 1);
-      }
 
       lotusesRef.current.forEach((l) => {
         l.hovered =
           hoveredRef.current === l.i ||
           selectedRef.current === l.i ||
           (moveModeRef.current && (moveHoverIdxRef.current === l.i || draggingIdxRef.current === l.i));
-        drawPixelLotus(l, t, dt);
+        l.glow += ((l.hovered ? 1 : 0) - l.glow) * Math.min(1, dt * 7);
+
+        const cfg = themeRef.current;
+        const isDefault = cfg.mode === "default";
+        const midColor = isDefault ? "#F48FB1" : resolveKoiColor(cfg, l.i, t);
+
+        const dotEl = dotRefs.current[l.i];
+        if (dotEl) {
+          dotEl.style.backgroundColor = midColor;
+          dotEl.style.boxShadow = `0 0 8px ${midColor}`;
+        }
+
+        const screenLx = Math.min(width - padX, Math.max(padX, width * l.rx));
+        const screenLy = Math.min(height - 96, Math.max(height * 0.62, height * l.ry)) + Math.sin(t * 1.6 + l.phase) * 3;
+        const lx = Math.round(screenLx * scaleX);
+        const ly = Math.round(screenLy * scaleY);
+
+        if (l.glow > 0.05) {
+          glow(ctx, lx, ly - 6, 22, "251,207,232", 0.34 * l.glow);
+        }
+
+        const palette: Record<string, string> = {
+          O: isDefault ? "#E94E70" : shadeHex(midColor, 0.55),
+          P: isDefault ? "#F9D8E2" : shadeHex(midColor, 1.22),
+          L: isDefault ? "#FFF0F3" : shadeHex(midColor, 1.38),
+          M: midColor,
+          S: shadeHex(midColor, 0.85),
+          D: shadeHex(midColor, 0.68),
+          Y: "#FFDC1A",
+          R: "#FF8500",
+          K: "#0D2B1B",
+          G: "#1B5E38",
+          H: "#287A4A",
+          T: "#134227",
+        };
+
+        const spriteW = LOTUS_SPRITE[0]?.length ?? 64;
+        const spriteH = LOTUS_SPRITE.length;
+        const [spCanvas, spCtx] = makeCanvas(spriteW, spriteH);
+        for (let r = 0; r < spriteH; r++) {
+          const row = LOTUS_SPRITE[r];
+          for (let c = 0; c < row.length; c++) {
+            const col = palette[row[c]];
+            if (col) box(spCtx, col, c, r);
+          }
+        }
+
+        const drawW = Math.round(spriteW * 0.62);
+        const drawH = Math.round(spriteH * 0.62);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(spCanvas, lx - Math.floor(drawW / 2), ly - drawH + 6, drawW, drawH);
+
+        const el = badgeRefs.current[l.i];
+        if (el) {
+          const clampedLeft = Math.min(width - 66, Math.max(66, screenLx));
+          el.style.left = `${clampedLeft}px`;
+          el.style.top = `${Math.max(76, screenLy - 38)}px`;
+          el.style.transform = "translate(-50%, -100%)";
+          el.style.opacity = l.hovered ? "1" : "0.95";
+          el.style.display = "block";
+        }
       });
+    };
+    const draw = (now: number) => {
+      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+      last = now;
+      const t = now / 1000;
+      scene.render(ctx, t, dt);
+      drawLotuses(t, dt);
+      main.imageSmoothingEnabled = false;
+      main.drawImage(px, 0, 0, sceneW, height);
+    };
+    const loop = (now: number) => {
+      draw(now);
+      raf = requestAnimationFrame(loop);
+    };
 
-      // Draw silky smooth full-resolution twilight sky & water gradients first (no banding lines)
-      const splitY = Math.round(height * 0.56);
-      mainCtx.clearRect(0, 0, sceneW, height);
+    const resize = () => {
+      const rect = container.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      width = rect.width;
+      height = rect.height;
+      sceneW = Math.max(rect.width, window.innerWidth);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.floor(sceneW * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${sceneW}px`;
+      canvas.style.height = `${height}px`;
+      main.setTransform(dpr, 0, 0, dpr, 0, 0);
+      px.width = Math.max(170, Math.round((PX_H * sceneW) / height));
+      scene.resize(px.width, Math.round(px.width * Math.min(1, rect.width / sceneW)));
+      draw(performance.now());
+    };
 
-      mainCtx.fillStyle = "#141836";
-      mainCtx.fillRect(0, 0, sceneW, splitY);
-
-      mainCtx.fillStyle = "#0C1838";
-      mainCtx.fillRect(0, splitY, sceneW, height - splitY);
-
-      // Blit crisp pixel-art castle, bonsai, trees & scaled 64x48 lotuses on top
-      mainCtx.imageSmoothingEnabled = false;
-      mainCtx.drawImage(pxCanvas, 0, 0, sceneW, height);
-
-      rafRef.current = requestAnimationFrame(loop);
-    }
-
-    rafRef.current = requestAnimationFrame(loop);
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    window.addEventListener("resize", resize);
+    resize();
+    if (!still) raf = requestAnimationFrame(loop);
     return () => {
+      observer.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("garden:move-mode", onMoveToggle);
       container.removeEventListener("pointerdown", onContainerPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [backgroundOnly]);
 
   const handleBadgeClick = (i: number, href: string) => () => {
     if (moveModeRef.current || draggedMovedRef.current) {
@@ -775,35 +954,35 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
       <canvas
         ref={canvasRef}
         style={{ imageRendering: "pixelated" }}
-        className="fixed inset-0 w-full h-full block z-0 pointer-events-none"
+        className="fixed inset-0 block z-0 pointer-events-none"
       />
       {!backgroundOnly && (
-      <div className="absolute inset-0 w-full h-full pointer-events-auto">
-        {ROUTES.map((route, i) => {
-          const active = pathname === route.href;
-          return (
-            <div
-              key={route.href}
-              ref={(el) => { badgeRefs.current[i] = el ?? null; }}
-              onMouseEnter={() => { hoveredRef.current = i; }}
-              onMouseLeave={() => { if (hoveredRef.current === i) hoveredRef.current = null; }}
-              onPointerDown={() => { if (moveModeRef.current) { draggingIdxRef.current = i; draggedMovedRef.current = false; } }}
-              onClick={handleBadgeClick(i, route.href)}
-              onKeyDown={(e) => { if (e.key === "Enter") handleBadgeClick(i, route.href)(); }}
-              className={`absolute z-20 inline-flex items-center gap-1.5 rounded-full border border-pink-200/50 bg-[#231538]/85 backdrop-blur-xl px-3.5 py-1.5 text-xs font-medium text-pink-50 shadow-[0_6px_20px_rgba(12,8,28,0.45)] transition-colors duration-300 cursor-pointer select-none hover:border-white hover:bg-[#2E1B4A]/95 ${active ? "ring-1 ring-white/85" : ""}`}
-              role="button"
-              tabIndex={0}
-              style={{ display: "none" }}
-            >
-              <span
-                ref={(el) => { dotRefs.current[i] = el ?? null; }}
-                className="w-2 h-2 rounded-full bg-[#F9A8D4]"
-              />
-              {route.name}
-            </div>
-          );
-        })}
-      </div>
+        <div className="absolute inset-0 w-full h-full pointer-events-auto">
+          {ROUTES.map((route, i) => {
+            const active = pathname === route.href;
+            return (
+              <div
+                key={route.href}
+                ref={(el) => { badgeRefs.current[i] = el ?? null; }}
+                onMouseEnter={() => { hoveredRef.current = i; }}
+                onMouseLeave={() => { if (hoveredRef.current === i) hoveredRef.current = null; }}
+                onPointerDown={() => { if (moveModeRef.current) { draggingIdxRef.current = i; draggedMovedRef.current = false; } }}
+                onClick={handleBadgeClick(i, route.href)}
+                onKeyDown={(e) => { if (e.key === "Enter") handleBadgeClick(i, route.href)(); }}
+                className={`absolute z-20 inline-flex items-center gap-1.5 rounded-full border border-pink-200/50 bg-[#231538]/85 backdrop-blur-xl px-3.5 py-1.5 text-xs font-medium text-pink-50 shadow-[0_6px_20px_rgba(12,8,28,0.45)] transition-colors duration-300 cursor-pointer select-none hover:border-white hover:bg-[#2E1B4A]/95 ${active ? "ring-1 ring-white/85" : ""}`}
+                role="button"
+                tabIndex={0}
+                style={{ display: "none" }}
+              >
+                <span
+                  ref={(el) => { dotRefs.current[i] = el ?? null; }}
+                  className="w-2 h-2 rounded-full bg-[#F9A8D4]"
+                />
+                {route.name}
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );

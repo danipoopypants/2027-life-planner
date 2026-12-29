@@ -24,25 +24,30 @@ const GARDEN_PALETTE = [
   "#FFF3B0", // Daisy Cream
 ];
 
+const MEADOW_SPOTS = [
+  { rx: 0.24, ry: 0.34 },
+  { rx: 0.74, ry: 0.32 },
+  { rx: 0.22, ry: 0.54 },
+  { rx: 0.50, ry: 0.58 },
+  { rx: 0.78, ry: 0.53 },
+  { rx: 0.30, ry: 0.74 },
+  { rx: 0.68, ry: 0.73 },
+];
+
 type Blossom = {
   i: number;
   route: (typeof ROUTES)[number];
+  rx: number;
+  ry: number;
   phase: number;
-  speed: number;
   scale: number;
-  ampX: number;
-  ampY: number;
-  cx: number;
-  cy: number;
   glow: number;
   hovered: boolean;
-  x: number;
-  y: number;
-  spin: number;
   petals: number;
+  stemH: number;
 };
 
-type Pollen = { x: number; y: number; vy: number; vx: number; r: number; alpha: number };
+type Pollen = { x: number; y: number; vy: number; r: number; alpha: number };
 
 export default function GardenMeadowCanvas() {
   const router = useRouter();
@@ -54,7 +59,6 @@ export default function GardenMeadowCanvas() {
   const themeRef = useRef<KoiThemeConfig>(DEFAULT_KOI_THEME);
   const hoveredRef = useRef<number | null>(null);
   const selectedRef = useRef<number | null>(null);
-  const pointerRef = useRef({ x: 0, y: 0, active: false });
   const rafRef = useRef<number | null>(null);
   const lastFrameRef = useRef<number>(0);
   const blossomsRef = useRef<Blossom[]>([]);
@@ -93,52 +97,26 @@ export default function GardenMeadowCanvas() {
     resize();
     window.addEventListener("resize", resize);
 
-    const cx = width * 0.5;
-    const cy = height * 0.48;
-    const maxHoriz = Math.max(55, width * 0.5 - 76);
-    const maxVert = Math.max(85, height * 0.5 - 125);
-
-    blossomsRef.current = ROUTES.map((route, i) => {
-      const phase = (i / ROUTES.length) * Math.PI * 2;
-      const ampX = Math.min(95 + (i % 3) * 45, maxHoriz * 0.58);
-      const ampY = Math.min(55 + (i % 3) * 30, maxVert * 0.58);
-      const orbitX = Math.min(125, maxHoriz * 0.42);
-      const orbitY = Math.min(85, maxVert * 0.42);
-      const baseX = cx + Math.cos(phase) * orbitX;
-      const baseY = cy + Math.sin(phase) * orbitY;
-      return {
-        i,
-        route,
-        phase,
-        speed: 0.18 + (i % 3) * 0.04,
-        scale: 0.9 + (i % 3) * 0.12,
-        ampX,
-        ampY,
-        cx: baseX,
-        cy: baseY,
-        glow: 0,
-        hovered: false,
-        x: baseX + Math.cos(phase) * ampX,
-        y: baseY + Math.sin(phase) * ampY,
-        spin: i * 0.8,
-        petals: 5 + (i % 4),
-      };
-    });
-
-    pollenRef.current = Array.from({ length: 28 }, () => ({
-      x: Math.random() * Math.max(400, width),
-      y: Math.random() * Math.max(600, height),
-      vy: -8 - Math.random() * 12,
-      vx: (Math.random() - 0.5) * 10,
-      r: 1.5 + Math.random() * 2.2,
-      alpha: 0.25 + Math.random() * 0.45,
+    blossomsRef.current = ROUTES.map((route, i) => ({
+      i,
+      route,
+      rx: MEADOW_SPOTS[i].rx,
+      ry: MEADOW_SPOTS[i].ry,
+      phase: i * 1.15,
+      scale: 0.95 + (i % 3) * 0.1,
+      glow: 0,
+      hovered: false,
+      petals: 5 + (i % 4),
+      stemH: 26 + (i % 3) * 5,
     }));
 
-    const onMove = (e: MouseEvent) => {
-      const rect = container.getBoundingClientRect();
-      pointerRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top, active: true };
-    };
-    container.addEventListener("mousemove", onMove);
+    pollenRef.current = Array.from({ length: 24 }, () => ({
+      x: Math.random() * Math.max(400, width),
+      y: Math.random() * Math.max(600, height),
+      vy: -6 - Math.random() * 10,
+      r: 1.5 + Math.random() * 2,
+      alpha: 0.25 + Math.random() * 0.4,
+    }));
 
     function drawFolkTree(tx: number, ty: number, r: number, color: string, style: "vein" | "dots" | "trunk") {
       ctx.save();
@@ -190,11 +168,9 @@ export default function GardenMeadowCanvas() {
       ctx.save();
       ctx.translate(cxPos, cyPos);
       ctx.scale(s, s);
-      // White cottage wall
       ctx.fillStyle = "#FAF6EC";
       ctx.fillRect(-52, -32, 74, 46);
       ctx.fillRect(22, -20, 42, 34);
-      // Warm brown roofs
       ctx.fillStyle = "#5C4033";
       ctx.beginPath();
       ctx.moveTo(-58, -32);
@@ -208,7 +184,6 @@ export default function GardenMeadowCanvas() {
       ctx.lineTo(68, -20);
       ctx.closePath();
       ctx.fill();
-      // Cottage windows & door
       ctx.fillStyle = "#2E3B32";
       ctx.fillRect(-38, -20, 14, 14);
       ctx.fillRect(-4, -20, 14, 14);
@@ -219,7 +194,6 @@ export default function GardenMeadowCanvas() {
     }
 
     function drawMeadowBackdrop() {
-      // Sky gradient with soft painterly streaks
       const sky = ctx.createLinearGradient(0, 0, 0, height * 0.35);
       sky.addColorStop(0, "#B8DCE5");
       sky.addColorStop(1, "#DCEEF2");
@@ -235,7 +209,6 @@ export default function GardenMeadowCanvas() {
         ctx.stroke();
       }
 
-      // Rolling folk-art hills (sage, golden ochre, deep meadow green)
       ctx.fillStyle = "#A3B86C";
       ctx.beginPath();
       ctx.moveTo(0, height * 0.22);
@@ -274,14 +247,12 @@ export default function GardenMeadowCanvas() {
       ctx.closePath();
       ctx.fill();
 
-      // Storybook cottages & stylized trees
-      drawCottage(width * 0.28, height * 0.23, 0.55);
-      drawCottage(width * 0.52, height * 0.46, 0.95);
-      drawFolkTree(width * 0.14, height * 0.54, 34, "#5E8B63", "vein");
-      drawFolkTree(width * 0.25, height * 0.52, 28, "#2A6F68", "dots");
-      drawFolkTree(width * 0.78, height * 0.58, 36, "#7BA05B", "trunk");
-      drawFolkTree(width * 0.88, height * 0.78, 38, "#2A6F68", "dots");
-      drawFolkTree(width * 0.18, height * 0.84, 36, "#8EB15C", "vein");
+      drawCottage(width * 0.24, height * 0.22, 0.52);
+      drawCottage(width * 0.50, height * 0.44, 0.88);
+      drawFolkTree(width * 0.11, height * 0.50, 30, "#5E8B63", "vein");
+      drawFolkTree(width * 0.88, height * 0.46, 26, "#2A6F68", "dots");
+      drawFolkTree(width * 0.86, height * 0.76, 34, "#2A6F68", "dots");
+      drawFolkTree(width * 0.14, height * 0.82, 32, "#8EB15C", "vein");
     }
     function resolveFlowerColor(idx: number, t: number): string {
       const cfg = themeRef.current;
@@ -289,7 +260,7 @@ export default function GardenMeadowCanvas() {
       return resolveKoiColor(cfg, idx, t);
     }
 
-    function drawBlossom(b: Blossom, t: number, dt: number) {
+    function drawRootedBlossom(b: Blossom, t: number, dt: number) {
       const petalColor = resolveFlowerColor(b.i, t);
       const dotEl = dotRefs.current[b.i];
       if (dotEl) {
@@ -297,59 +268,64 @@ export default function GardenMeadowCanvas() {
         dotEl.style.boxShadow = `0 0 8px ${petalColor}`;
       }
 
-      const isAttracted = b.hovered && pointerRef.current.active;
       b.glow += ((b.hovered ? 1 : 0) - b.glow) * Math.min(1, dt * 7);
-      b.spin += dt * (b.hovered ? 1.1 : 0.35);
 
-      if (isAttracted) {
-        const dx = pointerRef.current.x - b.x;
-        const dy = pointerRef.current.y - b.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 44) {
-          const speed = Math.min(130, dist * 1.4);
-          const ang = Math.atan2(dy, dx);
-          b.x += Math.cos(ang) * speed * dt;
-          b.y += Math.sin(ang) * speed * dt;
-        }
-        b.cx = b.x - Math.cos(b.phase) * b.ampX;
-        b.cy = b.y - Math.sin(b.phase) * b.ampY;
-      } else {
-        b.phase += dt * b.speed;
-        const targetX = b.cx + Math.cos(b.phase) * b.ampX + Math.sin(b.phase * 1.9 + b.i) * 20;
-        const targetY = b.cy + Math.sin(b.phase) * b.ampY + Math.cos(b.phase * 1.5 + b.i) * 14;
-        b.x += (targetX - b.x) * Math.min(1, dt * 3.5);
-        b.y += (targetY - b.y) * Math.min(1, dt * 3.5);
-      }
+      const padX = Math.min(72, width * 0.18);
+      const rootX = Math.min(width - padX, Math.max(padX, width * b.rx));
+      const rootY = Math.min(height - 125, Math.max(115, height * b.ry));
 
-      if (width > 0 && height > 0) {
-        const padX = Math.min(72, width * 0.2);
-        b.x = Math.min(width - padX, Math.max(padX, b.x));
-        b.y = Math.min(height - 135, Math.max(92, b.y));
-      }
+      const breezeAngle = Math.sin(t * 1.85 + b.phase) * 0.24 + Math.sin(t * 3.1 + b.phase * 0.7) * 0.06;
+      const swayX = Math.sin(breezeAngle) * b.stemH;
+      const swayY = Math.cos(breezeAngle) * b.stemH;
+      const headX = rootX + swayX;
+      const headY = rootY - swayY;
 
-      // Soft blossom glow aura on hover
+      ctx.save();
+      ctx.strokeStyle = "#2E5436";
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(rootX, rootY);
+      ctx.quadraticCurveTo(rootX + swayX * 0.35, rootY - swayY * 0.55, headX, headY);
+      ctx.stroke();
+
+      const leafX = rootX + swayX * 0.45;
+      const leafY = rootY - swayY * 0.45;
+      ctx.save();
+      ctx.translate(leafX, leafY);
+      ctx.rotate(breezeAngle + (b.i % 2 === 0 ? 0.55 : -0.55));
+      ctx.beginPath();
+      ctx.ellipse(b.i % 2 === 0 ? 7 : -7, 0, 7, 3.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#5B8E55";
+      ctx.fill();
+      ctx.restore();
+
+      ctx.strokeStyle = "#284B30";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(rootX - 5, rootY + 1);
+      ctx.lineTo(rootX - 8, rootY - 5);
+      ctx.moveTo(rootX + 5, rootY + 1);
+      ctx.lineTo(rootX + 8, rootY - 5);
+      ctx.stroke();
+      ctx.restore();
+
       if (b.glow > 0.02) {
-        const rad = 52 * b.scale;
-        const aura = ctx.createRadialGradient(b.x, b.y, 4, b.x, b.y, rad);
-        aura.addColorStop(0, `rgba(255, 246, 200, ${0.65 * b.glow})`);
+        const rad = 48 * b.scale;
+        const aura = ctx.createRadialGradient(headX, headY, 4, headX, headY, rad);
+        aura.addColorStop(0, `rgba(255, 246, 200, ${0.7 * b.glow})`);
         aura.addColorStop(1, "rgba(255, 246, 200, 0)");
         ctx.fillStyle = aura;
         ctx.beginPath();
-        ctx.arc(b.x, b.y, rad, 0, Math.PI * 2);
+        ctx.arc(headX, headY, rad, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Drop shadow beneath flower
-      ctx.fillStyle = "rgba(22, 40, 24, 0.24)";
-      ctx.beginPath();
-      ctx.arc(b.x + 2, b.y + 6, 17 * b.scale, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Folk-art flower petals
+      const bloomScale = b.scale * (1 + b.glow * 0.14);
       ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.rotate(b.spin);
-      const rPetal = 13 * b.scale;
+      ctx.translate(headX, headY);
+      ctx.rotate(breezeAngle * 1.15);
+      const rPetal = 13.5 * bloomScale;
       for (let p = 0; p < b.petals; p++) {
         const ang = (p / b.petals) * Math.PI * 2;
         ctx.save();
@@ -364,16 +340,25 @@ export default function GardenMeadowCanvas() {
         ctx.restore();
       }
 
-      // Golden flower center
       ctx.beginPath();
-      ctx.arc(0, 0, 5.2 * b.scale, 0, Math.PI * 2);
+      ctx.arc(0, 0, 5.2 * bloomScale, 0, Math.PI * 2);
       ctx.fillStyle = "#F4A261";
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(0, 0, 2.5 * b.scale, 0, Math.PI * 2);
+      ctx.arc(0, 0, 2.5 * bloomScale, 0, Math.PI * 2);
       ctx.fillStyle = "#FFF8E7";
       ctx.fill();
       ctx.restore();
+
+      const el = badgeRefs.current[b.i];
+      if (el) {
+        const clampedLeft = Math.min(width - 66, Math.max(66, headX));
+        el.style.left = `${clampedLeft}px`;
+        el.style.top = `${Math.max(76, headY - 24)}px`;
+        el.style.transform = "translate(-50%, -100%)";
+        el.style.opacity = b.hovered ? "1" : "0.94";
+        el.style.display = "block";
+      }
     }
 
     function loop(now = 0) {
@@ -385,10 +370,9 @@ export default function GardenMeadowCanvas() {
       ctx.clearRect(0, 0, width, height);
       drawMeadowBackdrop();
 
-      // Gentle drifting golden pollen motes
       pollenRef.current.forEach((pt) => {
         pt.y += pt.vy * dt;
-        pt.x += Math.sin(t + pt.y * 0.02) * 8 * dt;
+        pt.x += Math.sin(t * 1.4 + pt.y * 0.02) * 12 * dt;
         if (pt.y < -10) {
           pt.y = height + 10;
           pt.x = Math.random() * width;
@@ -401,18 +385,7 @@ export default function GardenMeadowCanvas() {
 
       blossomsRef.current.forEach((b) => {
         b.hovered = hoveredRef.current === b.i || selectedRef.current === b.i;
-        drawBlossom(b, t, dt);
-      });
-
-      blossomsRef.current.forEach((b, i) => {
-        const el = badgeRefs.current[i];
-        if (!el) return;
-        const clampedLeft = Math.min(width - 66, Math.max(66, b.x));
-        el.style.left = `${clampedLeft}px`;
-        el.style.top = `${Math.max(76, b.y - 26)}px`;
-        el.style.transform = "translate(-50%, -100%)";
-        el.style.opacity = b.hovered ? "1" : "0.92";
-        el.style.display = "block";
+        drawRootedBlossom(b, t, dt);
       });
 
       rafRef.current = requestAnimationFrame(loop);
@@ -421,14 +394,13 @@ export default function GardenMeadowCanvas() {
     rafRef.current = requestAnimationFrame(loop);
     return () => {
       window.removeEventListener("resize", resize);
-      container.removeEventListener("mousemove", onMove);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
   const handleBadgeClick = (i: number, href: string) => () => {
     selectedRef.current = i;
-    setTimeout(() => router.push(href), 280);
+    setTimeout(() => router.push(href), 260);
   };
 
   return (
@@ -445,7 +417,7 @@ export default function GardenMeadowCanvas() {
               onMouseLeave={() => { if (hoveredRef.current === i) hoveredRef.current = null; }}
               onClick={handleBadgeClick(i, route.href)}
               onKeyDown={(e) => { if (e.key === "Enter") handleBadgeClick(i, route.href)(); }}
-              className={`absolute z-20 inline-flex items-center gap-1.5 rounded-full border border-amber-50/50 bg-[#263C2B]/75 backdrop-blur-xl px-3.5 py-1.5 text-xs font-medium text-amber-50 shadow-[0_6px_20px_rgba(20,38,24,0.35)] transition-all duration-300 cursor-pointer select-none hover:border-white hover:bg-[#263C2B]/90 ${active ? "ring-1 ring-white/80" : ""}`}
+              className={`absolute z-20 inline-flex items-center gap-1.5 rounded-full border border-amber-50/50 bg-[#263C2B]/80 backdrop-blur-xl px-3.5 py-1.5 text-xs font-medium text-amber-50 shadow-[0_6px_20px_rgba(20,38,24,0.35)] transition-colors duration-300 cursor-pointer select-none hover:border-white hover:bg-[#263C2B]/95 ${active ? "ring-1 ring-white/80" : ""}`}
               role="button"
               tabIndex={0}
               style={{ display: "none" }}

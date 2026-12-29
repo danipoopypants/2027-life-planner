@@ -92,7 +92,7 @@ export default function KoiColorCustomizer() {
                 { id: "single", label: "Custom / Preset" },
                 { id: "rainbow", label: "Rainbow" },
                 { id: "rotation", label: "Rotation" },
-                { id: "individual", label: "Each Fish" },
+                { id: "individual", label: activeTheme === "garden" ? "Each Flower" : "Each Fish" },
               ] as { id: KoiColorMode; label: string }[]
             ).map((tab) => (
               <button
@@ -243,8 +243,8 @@ export default function KoiColorCustomizer() {
           onClick={() => setOpen((v) => !v)}
           className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-white hover:bg-sky-50 text-[#183830] text-xs font-semibold shadow-xl border border-white transition cursor-pointer"
         >
-          <Fish className="w-4 h-4 text-[#183830]" />
-          <span>Change Fish Colour</span>
+          {activeTheme === "garden" ? <Flower2 className="w-4 h-4 text-[#183830]" /> : <Fish className="w-4 h-4 text-[#183830]" />}
+          <span>{activeTheme === "garden" ? "Change Flower Colour" : "Change Fish Colour"}</span>
         </button>
       </div>
     </div>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSupabaseClient } from "@/lib/supabase/client";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { AppThemeId, loadActiveTheme } from "@/lib/appThemes";
 
 interface CalendarEvent {
   id: string;
@@ -34,11 +35,19 @@ export default function BubbleCalendar({ expanded = false }: { expanded?: boolea
   const [isAllDay, setIsAllDay] = useState(false);
   const [poppingDate, setPoppingDate] = useState<string | null>(null);
   const popTimer = useRef<number | null>(null);
+  const [activeTheme, setActiveTheme] = useState<AppThemeId>("koi-pond");
 
   useEffect(() => {
     const now = new Date();
     setViewDate(now);
     setToday(now);
+    setActiveTheme(loadActiveTheme());
+    const onTheme = (e: Event) => {
+      const custom = e as CustomEvent<AppThemeId>;
+      if (custom.detail) setActiveTheme(custom.detail);
+    };
+    window.addEventListener("app:theme-updated", onTheme);
+    return () => window.removeEventListener("app:theme-updated", onTheme);
   }, []);
 
   const year = viewDate ? viewDate.getFullYear() : 2026;
@@ -180,6 +189,32 @@ export default function BubbleCalendar({ expanded = false }: { expanded?: boolea
                 isPopping ? "scale-125 opacity-80" : "hover:scale-110"
               }`}
             >
+              {activeTheme === "garden" ? (
+                <svg viewBox="0 0 40 40" className="absolute inset-0 w-full h-full pointer-events-none">
+                  <defs>
+                    <linearGradient id={`leaf-grad-${d}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor={isToday ? "#D9F99D" : "#BEF264"} stopOpacity="0.92" />
+                      <stop offset="55%" stopColor={isToday ? "#86EFAC" : "#86CE65"} stopOpacity="0.86" />
+                      <stop offset="100%" stopColor="#4D8B4E" stopOpacity="0.92" />
+                    </linearGradient>
+                  </defs>
+                  {/* Light-green botanical leaf silhouette */}
+                  <path
+                    d="M 20 3 C 33 7, 36 22, 20 36 C 4 22, 7 7, 20 3 Z"
+                    fill={`url(#leaf-grad-${d})`}
+                    stroke={isToday ? "#FDE047" : "rgba(255, 253, 240, 0.78)"}
+                    strokeWidth={isToday ? "1.8" : "1.2"}
+                  />
+                  {/* Delicate central midrib & side veins */}
+                  <path
+                    d="M 20 7 L 20 33 M 20 15 L 14 11 M 20 21 L 26 16 M 20 26 L 14 22"
+                    fill="none"
+                    stroke="rgba(255, 253, 240, 0.65)"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              ) : (
               <svg viewBox="0 0 40 40" className="absolute inset-0 w-full h-full pointer-events-none">
                 <defs>
                   <linearGradient id={`irid-tl-${d}`} x1="0%" y1="0%" x2="100%" y2="100%">
@@ -225,8 +260,9 @@ export default function BubbleCalendar({ expanded = false }: { expanded?: boolea
                 />
                 <circle cx="28.5" cy="27.5" r="1.1" fill="#FFFFFF" />
               </svg>
+              )}
 
-              <span className={`relative z-10 ${isToday ? "text-amber-200 font-bold" : "text-white"}`}> {d} </span> {dayEvents.length > 0 && ( <span className="absolute -bottom-0.5 w-1.5 h-1.5 rounded-full bg-white text-[#183830] font-semibold z-10" /> )} </button> ); })} </div> {selectedDate && ( <div className="mt-3 pt-3 border-t border-cyan-200/15 text-xs"> <div className="flex items-center justify-between mb-1.5"> <span className="font-medium text-cyan-100">{selectedDate}</span> <button onClick={() => setSelectedDate(null)} className="text-cyan-200/60 hover:"> <X className="w-3.5 h-3.5" /> </button> </div> {(eventsByDate.get(selectedDate) ?? []).map((ev) => ( <p key={ev.id} className="text-[11px] text-cyan-50/90 mb-1"> • {ev.title} </p> ))} <form onSubmit={handleAddEvent} className="space-y-2 mt-2"> <div className="flex gap-1.5"> <input type="text" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Event title..." required className="flex-1 min-w-0 bg-white/10 border border-cyan-200/20 rounded-lg px-2.5 py-1.5 text-[11px] placeholder:text-cyan-200/45 focus:outline-none focus:border-cyan-300" /> <button type="submit" className="px-3 py-1.5 rounded-lg bg-white hover:bg-sky-50 text-[11px] font-semibold text-[#183830] cursor-pointer" > Add </button> </div> <div className="flex flex-wrap items-center gap-2"> <button type="button" onClick={() => setIsAllDay((v) => !v)} className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition cursor-pointer ${
+              <span className={`relative z-10 ${activeTheme === "garden" ? (isToday ? "text-[#16291A] font-extrabold" : "text-[#1B3320] font-semibold") : (isToday ? "text-amber-200 font-bold" : "text-white")}`}> {d} </span> {dayEvents.length > 0 && ( <span className="absolute -bottom-0.5 w-1.5 h-1.5 rounded-full bg-white text-[#183830] font-semibold z-10" /> )} </button> ); })} </div> {selectedDate && ( <div className="mt-3 pt-3 border-t border-cyan-200/15 text-xs"> <div className="flex items-center justify-between mb-1.5"> <span className="font-medium text-cyan-100">{selectedDate}</span> <button onClick={() => setSelectedDate(null)} className="text-cyan-200/60 hover:"> <X className="w-3.5 h-3.5" /> </button> </div> {(eventsByDate.get(selectedDate) ?? []).map((ev) => ( <p key={ev.id} className="text-[11px] text-cyan-50/90 mb-1"> • {ev.title} </p> ))} <form onSubmit={handleAddEvent} className="space-y-2 mt-2"> <div className="flex gap-1.5"> <input type="text" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Event title..." required className="flex-1 min-w-0 bg-white/10 border border-cyan-200/20 rounded-lg px-2.5 py-1.5 text-[11px] placeholder:text-cyan-200/45 focus:outline-none focus:border-cyan-300" /> <button type="submit" className="px-3 py-1.5 rounded-lg bg-white hover:bg-sky-50 text-[11px] font-semibold text-[#183830] cursor-pointer" > Add </button> </div> <div className="flex flex-wrap items-center gap-2"> <button type="button" onClick={() => setIsAllDay((v) => !v)} className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition cursor-pointer ${
                   isAllDay
                     ? "bg-amber-400/20 border-amber-300/40 text-amber-200"
                     : "bg-white/5 border-cyan-200/20 text-cyan-200/75 hover:text-white"

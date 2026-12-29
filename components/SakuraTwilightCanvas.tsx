@@ -458,14 +458,8 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
       const leftPaneRatio = Math.min(1, width / Math.max(1, sceneW));
       const paneW = Math.round(PX_W * leftPaneRatio);
 
-      // Rich twilight indigo-plum-crimson gradient sky
-      const sky = ctx.createLinearGradient(0, 0, 0, waterY);
-      sky.addColorStop(0, "#070919");
-      sky.addColorStop(0.55, "#15193B");
-      sky.addColorStop(0.85, "#2C1D4D");
-      sky.addColorStop(1, "#4C1D4B");
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, PX_W, waterY);
+      // Clear offscreen pixel layer to transparent so smooth full-res sky/water gradients show cleanly underneath
+      ctx.clearRect(0, 0, PX_W, PX_H);
 
       // Crisp 1px & 2px twinkling pixel stars
       stars.forEach((st) => {
@@ -502,25 +496,17 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
         drawJapaneseCastle(paneW + Math.round((PX_W - paneW) * 0.32), waterY - 4);
       }
 
-      // Deep sapphire-midnight water surface
-      const water = ctx.createLinearGradient(0, waterY, 0, PX_H);
-      water.addColorStop(0, "#102147");
-      water.addColorStop(0.5, "#0B1736");
-      water.addColorStop(1, "#060D21");
-      ctx.fillStyle = water;
-      ctx.fillRect(0, waterY, PX_W, PX_H - waterY);
-
-      // Shimmering horizontal pixel reflections of moon, castle lights, crimson bridge & bonsai
+      // Subtle, soft water shimmer beneath moon & bonsai (without harsh striped lines)
       const bonsaiX = Math.round(paneW * 0.50);
-      for (let row = 0; row < 28; row++) {
-        const ry = waterY + 3 + row * 4;
-        const wave = Math.round(Math.sin(t * 2.4 + row * 0.6) * 3);
-        const moonSpan = Math.max(4, Math.round(24 - row * 0.7));
-        ctx.fillStyle = `rgba(255, 251, 235, ${Math.max(0.04, 0.28 - row * 0.009)})`;
-        ctx.fillRect(moonX - moonSpan + wave, ry, moonSpan * 2, 2);
+      for (let row = 0; row < 14; row++) {
+        const ry = waterY + 5 + row * 7;
+        const wave = Math.round(Math.sin(t * 2.0 + row * 0.7) * 3);
+        const moonSpan = Math.max(4, Math.round(20 - row * 1.1));
+        ctx.fillStyle = `rgba(255, 251, 235, ${Math.max(0.02, 0.14 - row * 0.009)})`;
+        ctx.fillRect(moonX - moonSpan + wave, ry, moonSpan * 2, 1);
 
-        const pinkSpan = Math.max(3, Math.round(18 - row * 0.55));
-        ctx.fillStyle = `rgba(244, 114, 182, ${Math.max(0.03, 0.22 - row * 0.007)})`;
+        const pinkSpan = Math.max(3, Math.round(15 - row * 0.9));
+        ctx.fillStyle = `rgba(244, 114, 182, ${Math.max(0.02, 0.11 - row * 0.007)})`;
         ctx.fillRect(bonsaiX - pinkSpan - wave, ry, pinkSpan * 2, 1);
       }
 
@@ -669,8 +655,10 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
 
       const spriteW = LOTUS_SPRITE[0]?.length ?? 64;
       const spriteH = LOTUS_SPRITE.length;
-      const startX = lx - Math.floor(spriteW / 2);
-      const startY = ly - spriteH + 8;
+      const spCanvas = document.createElement("canvas");
+      spCanvas.width = spriteW;
+      spCanvas.height = spriteH;
+      const spCtx = spCanvas.getContext("2d")!;
 
       for (let r = 0; r < spriteH; r++) {
         const row = LOTUS_SPRITE[r];
@@ -679,17 +667,24 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
           if (ch === ".") continue;
           const col = palette[ch];
           if (!col) continue;
-          ctx.fillStyle = col;
-          ctx.fillRect(startX + c, startY + r, 1, 1);
+          spCtx.fillStyle = col;
+          spCtx.fillRect(c, r, 1, 1);
         }
       }
 
-      // Position route badge right above the lotus crown
+      const drawW = Math.round(spriteW * 0.62);
+      const drawH = Math.round(spriteH * 0.62);
+      const startX = lx - Math.floor(drawW / 2);
+      const startY = ly - drawH + 6;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(spCanvas, startX, startY, drawW, drawH);
+
+      // Position route badge cleanly above the scaled lotus crown
       const el = badgeRefs.current[l.i];
       if (el) {
         const clampedLeft = Math.min(width - 66, Math.max(66, screenLx));
         el.style.left = `${clampedLeft}px`;
-        el.style.top = `${Math.max(76, screenLy - 34)}px`;
+        el.style.top = `${Math.max(76, screenLy - 38)}px`;
         el.style.transform = "translate(-50%, -100%)";
         el.style.opacity = l.hovered ? "1" : "0.95";
         el.style.display = "block";
@@ -740,8 +735,26 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
         drawPixelLotus(l, t, dt);
       });
 
-      // Blit pixel-art buffer crisply onto full-screen canvas
+      // Draw silky smooth full-resolution twilight sky & water gradients first (no banding lines)
+      const splitY = Math.round(height * 0.56);
       mainCtx.clearRect(0, 0, sceneW, height);
+
+      const smoothSky = mainCtx.createLinearGradient(0, 0, 0, splitY);
+      smoothSky.addColorStop(0, "#070919");
+      smoothSky.addColorStop(0.55, "#15193B");
+      smoothSky.addColorStop(0.85, "#2C1D4D");
+      smoothSky.addColorStop(1, "#4C1D4B");
+      mainCtx.fillStyle = smoothSky;
+      mainCtx.fillRect(0, 0, sceneW, splitY);
+
+      const smoothWater = mainCtx.createLinearGradient(0, splitY, 0, height);
+      smoothWater.addColorStop(0, "#102147");
+      smoothWater.addColorStop(0.5, "#0B1736");
+      smoothWater.addColorStop(1, "#060D21");
+      mainCtx.fillStyle = smoothWater;
+      mainCtx.fillRect(0, splitY, sceneW, height - splitY);
+
+      // Blit crisp pixel-art castle, bonsai, trees & scaled 64x48 lotuses on top
       mainCtx.imageSmoothingEnabled = false;
       mainCtx.drawImage(pxCanvas, 0, 0, sceneW, height);
 

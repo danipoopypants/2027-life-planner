@@ -577,6 +577,43 @@ export default function GardenMeadowCanvas() {
       ctx.restore();
     }
 
+    function drawLittleHen(hx: number, hy: number) {
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.fillStyle = "#FFFDF7";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 7, 5, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-5, -5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#E76F51";
+      ctx.beginPath();
+      ctx.arc(-5, -8.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#F4A261";
+      ctx.beginPath();
+      ctx.moveTo(-8, -5);
+      ctx.lineTo(-11, -4);
+      ctx.lineTo(-8, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawFruitTree(tx: number, ty: number, r: number) {
+      drawFolkTree(tx, ty, r, "#689659", "trunk");
+      ctx.save();
+      ctx.fillStyle = "#F4A261";
+      const fruits = [[-0.45, -0.35], [0.35, -0.42], [-0.15, -0.58], [0.48, -0.05], [-0.42, 0.08], [0.12, 0.15]];
+      fruits.forEach(([fx, fy]) => {
+        ctx.beginPath();
+        ctx.arc(tx + fx * r, ty - r * 0.15 + fy * r, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
     function drawMeadowBackdrop() {
       const sky = ctx.createLinearGradient(0, 0, 0, height * 0.35);
       sky.addColorStop(0, "#B8DCE5");

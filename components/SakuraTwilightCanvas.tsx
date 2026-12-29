@@ -529,10 +529,10 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
       drawPixelBonsai(bonsaiX, waterY, t);
       drawOverhangingBoughs(t);
     }
-    function resolveLotusColor(idx: number, t: number): string {
+    function resolveLotusColor(idx: number, t: number): { isDefault: boolean; color: string } {
       const cfg = themeRef.current;
-      if (cfg.mode === "default") return LOTUS_PINKS[idx % LOTUS_PINKS.length];
-      return resolveKoiColor(cfg, idx, t);
+      if (cfg.mode === "default") return { isDefault: true, color: "#F48FB1" };
+      return { isDefault: false, color: resolveKoiColor(cfg, idx, t) };
     }
 
     // 32x25 exact pixel-art lotus on green lily pad sprite
@@ -607,7 +607,7 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
 
     function drawPixelLotus(l: LotusNode, t: number, dt: number) {
       if (backgroundOnly) return;
-      const midColor = resolveLotusColor(l.i, t);
+      const { isDefault, color: midColor } = resolveLotusColor(l.i, t);
       const dotEl = dotRefs.current[l.i];
       if (dotEl) {
         dotEl.style.backgroundColor = midColor;
@@ -637,20 +637,18 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
       ctx.fillRect(lx - 16, ly + 6, 32, 3);
 
       const palette: Record<string, string> = {
-        // Fixed reference-art colors keep the default blossom faithful;
-        // the theme color still controls the mid-pink folds.
-        O: "#E94E70",
-        P: "#F9D8E2",
-        L: "#FFF0F3",
+        O: isDefault ? "#E94E70" : shadeHex(midColor, 0.55),
+        P: isDefault ? "#F9D8E2" : shadeHex(midColor, 1.22),
+        L: isDefault ? "#FFF0F3" : shadeHex(midColor, 1.38),
         M: midColor,
-        S: shadeHex(midColor, 0.88),
-        D: shadeHex(midColor, 0.70),
+        S: shadeHex(midColor, 0.85),
+        D: shadeHex(midColor, 0.68),
         Y: "#FFDC1A",
         R: "#FF8500",
-        K: "#17472A",
-        G: "#39BD3D",
-        H: "#63D44A",
-        T: "#236D38",
+        K: "#0D2B1B",
+        G: "#1B5E38",
+        H: "#287A4A",
+        T: "#134227",
       };
 
       const spriteW = LOTUS_SPRITE[0]?.length ?? 64;
@@ -739,19 +737,10 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
       const splitY = Math.round(height * 0.56);
       mainCtx.clearRect(0, 0, sceneW, height);
 
-      const smoothSky = mainCtx.createLinearGradient(0, 0, 0, splitY);
-      smoothSky.addColorStop(0, "#070919");
-      smoothSky.addColorStop(0.55, "#15193B");
-      smoothSky.addColorStop(0.85, "#2C1D4D");
-      smoothSky.addColorStop(1, "#4C1D4B");
-      mainCtx.fillStyle = smoothSky;
+      mainCtx.fillStyle = "#141836";
       mainCtx.fillRect(0, 0, sceneW, splitY);
 
-      const smoothWater = mainCtx.createLinearGradient(0, splitY, 0, height);
-      smoothWater.addColorStop(0, "#102147");
-      smoothWater.addColorStop(0.5, "#0B1736");
-      smoothWater.addColorStop(1, "#060D21");
-      mainCtx.fillStyle = smoothWater;
+      mainCtx.fillStyle = "#0C1838";
       mainCtx.fillRect(0, splitY, sceneW, height - splitY);
 
       // Blit crisp pixel-art castle, bonsai, trees & scaled 64x48 lotuses on top

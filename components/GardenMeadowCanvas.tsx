@@ -135,6 +135,29 @@ export default function GardenMeadowCanvas() {
       });
       window.localStorage.removeItem("planner2027_garden_spots");
     };
+    const onContainerPointerDown = (e: PointerEvent) => {
+      if (!moveModeRef.current) return;
+      const rect = container.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const padX = Math.min(72, rect.width * 0.18);
+      let closestIdx: number | null = null;
+      let closestDist = 46;
+      blossomsRef.current.forEach((b, idx) => {
+        const rx = Math.min(rect.width - padX, Math.max(padX, rect.width * b.rx));
+        const ry = Math.min(rect.height - 125, Math.max(115, rect.height * b.ry)) - b.stemH * 0.5;
+        const d = Math.hypot(px - rx, py - ry);
+        if (d < closestDist) {
+          closestDist = d;
+          closestIdx = idx;
+        }
+      });
+      if (closestIdx !== null) {
+        draggingIdxRef.current = closestIdx;
+        draggedMovedRef.current = false;
+      }
+    };
+
     const onPointerMove = (e: PointerEvent) => {
       if (draggingIdxRef.current === null) return;
       const rect = container.getBoundingClientRect();
@@ -155,6 +178,7 @@ export default function GardenMeadowCanvas() {
     };
     window.addEventListener("garden:move-mode", onMoveToggle);
     window.addEventListener("garden:reset-spots", onMoveReset);
+    container.addEventListener("pointerdown", onContainerPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
 
@@ -807,6 +831,17 @@ export default function GardenMeadowCanvas() {
         ctx.fill();
       }
 
+      if (moveModeRef.current) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 252, 235, 0.85)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(headX, headY, 21 * b.scale, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       const bloomScale = b.scale * (1 + b.glow * 0.14);
       ctx.save();
       ctx.translate(headX, headY);
@@ -882,6 +917,7 @@ export default function GardenMeadowCanvas() {
       window.removeEventListener("resize", resize);
       window.removeEventListener("garden:move-mode", onMoveToggle);
       window.removeEventListener("garden:reset-spots", onMoveReset);
+      container.removeEventListener("pointerdown", onContainerPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);

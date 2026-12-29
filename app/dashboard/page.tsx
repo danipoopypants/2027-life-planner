@@ -48,12 +48,7 @@ export default function DashboardPage() {
           />
           <div className="fixed inset-0 bg-gradient-to-t from-[#062329]/35 via-transparent to-[#062329]/15 pointer-events-none z-0" />
         </>
-      ) : (
-        <div
-          style={{ background: "linear-gradient(180deg, #C7E3EA 0%, #8BB174 45%, #3E6648 100%)" }}
-          className="fixed inset-0 pointer-events-none z-0"
-        />
-      )}
+      ) : null}
 
       {/* Primary Interactive Pond / Garden (Full Screen on Mobile, Left Pane on iPad/Desktop) */}
       <div className="relative z-10 flex-1 h-[100dvh] md:h-screen overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]">

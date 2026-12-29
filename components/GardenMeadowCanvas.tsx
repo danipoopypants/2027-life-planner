@@ -306,10 +306,20 @@ export default function GardenMeadowCanvas() {
         ctx.stroke();
       }
 
-      // Horizon tree line behind hills
+      // Horizon tree line planted directly on the top hill crest
+      const getTopHillY = (rx: number) => {
+        if (rx <= 0.65) {
+          const t = rx / 0.65;
+          return (1 - t) * (1 - t) * (height * 0.21) + 2 * (1 - t) * t * (height * 0.12) + t * t * (height * 0.23);
+        }
+        const t = (rx - 0.65) / 0.35;
+        return (1 - t) * (1 - t) * (height * 0.23) + 2 * (1 - t) * t * (height * 0.28) + t * t * (height * 0.19);
+      };
       const horizonTrees = [0.06, 0.14, 0.34, 0.42, 0.62, 0.72, 0.91];
       horizonTrees.forEach((rx, idx) => {
-        drawFolkTree(width * rx, height * 0.16, 17 + (idx % 2) * 4, idx % 2 === 0 ? "#7BA05B" : "#568259", "trunk");
+        const r = 17 + (idx % 2) * 4;
+        const hillY = getTopHillY(rx);
+        drawFolkTree(width * rx, hillY - r * 0.65, r, idx % 2 === 0 ? "#7BA05B" : "#568259", "trunk");
       });
 
       // Rolling folk-art hills
@@ -531,7 +541,7 @@ export default function GardenMeadowCanvas() {
 
   return (
     <div ref={containerRef} className="relative w-full h-full overflow-hidden">
-      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full block z-10 pointer-events-none" />
+      <canvas ref={canvasRef} className="fixed inset-0 w-full h-full block z-0 pointer-events-none" />
       <div className="absolute inset-0 w-full h-full pointer-events-auto">
         {ROUTES.map((route, i) => {
           const active = pathname === route.href;

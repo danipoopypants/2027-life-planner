@@ -86,7 +86,7 @@ export default function DashboardPage() {
         }`}
       >
         <div
-          className={`w-full md:w-[400px] lg:w-[460px] xl:w-[500px] md:h-screen md:overflow-y-auto transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`w-full md:w-[400px] lg:w-[460px] xl:w-[500px] md:h-screen md:overflow-y-auto no-scrollbar transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             panelOpen ? "translate-x-0 scale-100" : "translate-x-10 scale-[0.98]"
           }`}
         >

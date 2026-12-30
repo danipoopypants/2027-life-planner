@@ -46,6 +46,8 @@ export default function StudyHubPage() {
   const [liveTime, setLiveTime] = useState<string>("");
   const [focusMins, setFocusMins] = useState(25);
   const [breakMins, setBreakMins] = useState(5);
+  const [focusInput, setFocusInput] = useState("25");
+  const [breakInput, setBreakInput] = useState("5");
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
   const [studyAmbient, setStudyAmbient] = useState(false);
@@ -82,6 +84,21 @@ export default function StudyHubPage() {
     })();
     return () => { active = false; };
   }, [supabase]);
+
+  useEffect(() => {
+    const updateClock = () => {
+      setLiveTime(
+        new Date().toLocaleTimeString([], {
+          hour: "numeric",
+          minute: "2-digit",
+          second: "2-digit",
+        })
+      );
+    };
+    updateClock();
+    const id = window.setInterval(updateClock, 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (!running) return;
@@ -364,8 +381,8 @@ export default function StudyHubPage() {
               <button type="button" onClick={() => { setRunning(false); setMode("break"); setSecondsLeft(breakMins * 60); }} className={`flex-1 py-1.5 rounded-xl text-xs font-medium cursor-pointer ${mode === "break" ? "bg-[#8FB359] text-[#07262C] font-semibold" : "bg-white/10 text-cyan-100/75"}`}>Break ({breakMins}m)</button>
             </div>
             <div className="grid grid-cols-2 gap-2 mb-4 bg-white/5 p-2.5 rounded-2xl border border-cyan-200/10 text-[11px]">
-              <label className="flex items-center justify-between gap-2 text-cyan-100/80"><span>Study (min)</span><input type="number" min={1} max={180} value={focusMins} onChange={(e) => { const c = Math.max(1, Math.min(180, Number(e.target.value) || 1)); setFocusMins(c); if (!running && mode === "focus") setSecondsLeft(c * 60); }} className="w-14 bg-white/10 border border-cyan-200/20 rounded-lg px-2 py-1 text-center text-white font-mono focus:outline-none" /></label>
-              <label className="flex items-center justify-between gap-2 text-cyan-100/80"><span>Break (min)</span><input type="number" min={1} max={60} value={breakMins} onChange={(e) => { const c = Math.max(1, Math.min(60, Number(e.target.value) || 1)); setBreakMins(c); if (!running && mode === "break") setSecondsLeft(c * 60); }} className="w-14 bg-white/10 border border-cyan-200/20 rounded-lg px-2 py-1 text-center text-white font-mono focus:outline-none" /></label>
+              <label className="flex items-center justify-between gap-2 text-cyan-100/80"><span>Study (min)</span><input type="number" min={1} max={180} value={focusInput} onChange={(e) => { const raw = e.target.value.replace(/[^0-9]/g, ""); setFocusInput(raw); const num = Number(raw); if (raw !== "" && num >= 1) { const c = Math.min(180, num); setFocusMins(c); if (!running && mode === "focus") setSecondsLeft(c * 60); } }} onBlur={() => { const c = Math.max(1, Math.min(180, Number(focusInput) || 25)); setFocusMins(c); setFocusInput(String(c)); if (!running && mode === "focus") setSecondsLeft(c * 60); }} className="w-14 bg-white/10 border border-cyan-200/20 rounded-lg px-2 py-1 text-center text-white font-mono focus:outline-none" /></label>
+              <label className="flex items-center justify-between gap-2 text-cyan-100/80"><span>Break (min)</span><input type="number" min={1} max={60} value={breakInput} onChange={(e) => { const raw = e.target.value.replace(/[^0-9]/g, ""); setBreakInput(raw); const num = Number(raw); if (raw !== "" && num >= 1) { const c = Math.min(60, num); setBreakMins(c); if (!running && mode === "break") setSecondsLeft(c * 60); } }} onBlur={() => { const c = Math.max(1, Math.min(60, Number(breakInput) || 5)); setBreakMins(c); setBreakInput(String(c)); if (!running && mode === "break") setSecondsLeft(c * 60); }} className="w-14 bg-white/10 border border-cyan-200/20 rounded-lg px-2 py-1 text-center text-white font-mono focus:outline-none" /></label>
             </div>
             <div className="text-center my-4"><div className="text-5xl sm:text-6xl font-semibold tracking-tight text-amber-50 font-mono">{mins}:{secs}</div><p className="text-xs text-cyan-200/65 mt-2">{openSubject ? `Studying: ${contextLabel}`: "Open a subject folder above"}</p></div> </div> <div className="flex items-center justify-center gap-3"> <button type="button" onClick={() => setRunning((r) => !r)} className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-white text-[#183830] font-semibold hover:bg-sky-50 text-sm font-medium shadow-lg cursor-pointer">{running ? <><Pause className="w-4 h-4" /><span>Pause</span></> : <><Play className="w-4 h-4" /><span>Start</span></>}</button> <button type="button" onClick={() => { setRunning(false); setSecondsLeft(mode === "focus" ? focusMins * 60 : breakMins * 60); }} className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-cyan-100 cursor-pointer"><RotateCcw className="w-4 h-4" /></button> </div> </div> <div className="lg:col-span-7 bg-[#07262C]/75 backdrop-blur-md border border-cyan-200/20 rounded-3xl p-6 shadow-xl flex flex-col justify-between min-h-[340px]"> <div> <div className="flex items-center justify-between mb-3"><div className="flex items-center gap-2"><Bot className="w-4 h-4 text-cyan-300" /><h2 className="text-sm font-semibold uppercase tracking-wider text-cyan-50">AI Study Tutor</h2></div><span className="text-[11px] text-cyan-200/60">{contextLabel}</span></div> <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1 mb-4"> {aiMessages.length === 0 && <p className="text-xs text-cyan-200/55 bg-white/5 p-3.5 rounded-2xl border border-cyan-200/10">Ask me to explain a concept, summarize your notes, or quiz you on {contextLabel}!</p>} {aiMessages.map((m, idx) => <div key={idx} className={`p-3 rounded-2xl text-xs whitespace-pre-wrap ${m.role === "user" ? "bg-white text-[#183830] font-semibold/25 border border-white/40 text-amber-50 ml-8" : "bg-white/10 border border-cyan-200/15 text-cyan-50 mr-8"}`}>{m.text}</div>)}
               {aiLoading && <p className="text-xs text-cyan-200/60 animate-pulse">Thinking...</p>}

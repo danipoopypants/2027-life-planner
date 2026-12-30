@@ -89,10 +89,7 @@ export default function ThemeSwitcher() {
             })}
           </div>
 
-          <div className="rounded-2xl bg-white/5 border border-dashed border-cyan-200/25 px-3 py-2.5 flex items-center gap-2 text-[11px] text-cyan-100/75">
-            <Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />
-            <span>Ready to craft new themes—tell me the vibe you want next!</span>
-          </div>
+          
         </div>
       )}
 

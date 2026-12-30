@@ -369,59 +369,6 @@ export default function MeetingsPage() {
           </div>
         )}
       </section>
-
-      <section className="rounded-3xl bg-[#07262C]/80 border border-white/15 p-5 sm:p-6 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-amber-300" />
-            Upcoming Meetings & Events
-          </h2>
-          <button
-            type="button"
-            onClick={loadMeetings}
-            className="inline-flex items-center gap-1.5 text-xs text-white/75 hover:text-white cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Refresh
-          </button>
-        </div>
-
-        {meetings.length === 0 ? (
-          <p className="text-xs text-white/65 py-4 text-center">
-            No upcoming meetings yet. Import an .ics calendar file above or add an event on your Dashboard calendar!
-          </p>
-        ) : (
-          <div className="space-y-2.5">
-            {meetings.map((m) => {
-              const dt = new Date(m.start_time);
-              const joinHref = extractJoinUrl(m.url) || extractJoinUrl(m.description);
-              return (
-                <div key={m.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-black/20 border border-white/10 px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-white truncate">{m.title}</div>
-                    <div className="text-xs text-amber-200/85 mt-0.5">
-                      {dt.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} -{" "}
-                      {dt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
-                    </div>
-                    {m.description && <div className="text-xs text-white/60 truncate mt-1">{m.description}</div>}
-                  </div>
-                  {joinHref && (
-                    <a
-                      href={joinHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white text-[#183830] px-3.5 py-1.5 text-xs font-semibold hover:bg-amber-50 shrink-0 self-start sm:self-center"
-                    >
-                      Join Call
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
     </div>
   );
 }

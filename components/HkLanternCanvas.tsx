@@ -323,12 +323,16 @@ export default function HkLanternCanvas({ backgroundOnly = false }: { background
       px.width = bg.width = W;
       px.height = bg.height = PX_H;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.floor(sceneW * dpr);
-      canvas.height = Math.floor(height * dpr);
-      canvas.style.width = `${sceneW}px`;
-      canvas.style.height = `${height}px`;
-      main.setTransform(dpr, 0, 0, dpr, 0, 0);
-      bgKey = "";
+      const targetW = Math.floor(sceneW * dpr);
+      const targetH = Math.floor(height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+        canvas.style.width = `${sceneW}px`;
+        canvas.style.height = `${height}px`;
+        main.setTransform(dpr, 0, 0, dpr, 0, 0);
+        bgKey = "";
+      }
     };
     resize();
     const observer = new ResizeObserver(resize);

@@ -79,11 +79,17 @@ export default function KoiPondCanvas() {
       dpr = window.devicePixelRatio || 1;
       width = rect.width;
       height = rect.height;
-      canvas.width = Math.max(1, Math.floor(width * dpr));
-      canvas.height = Math.max(1, Math.floor(height * dpr));
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const viewW = Math.max(width, window.innerWidth);
+      const viewH = Math.max(height, window.innerHeight);
+      const targetW = Math.max(1, Math.floor(viewW * dpr));
+      const targetH = Math.max(1, Math.floor(viewH * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+        canvas.style.width = `${viewW}px`;
+        canvas.style.height = `${viewH}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
     }
     resize();
     window.addEventListener("resize", resize);

@@ -54,9 +54,10 @@ const PROVIDERS: { id: ProviderId; name: string; badge: string; blockStyle: stri
 
 const FEEDS_KEY = "planner2027_meeting_feeds";
 const MEETINGS_KEY = "planner2027_synced_meetings";
-const START_HOUR = 7;
-const END_HOUR = 21;
-const HOUR_HEIGHT = 52;
+const AUTO_SYNC_KEY = "planner2027_meetings_autosync";
+const START_HOUR = 0;
+const END_HOUR = 23;
+const HOUR_HEIGHT = 48;
 
 function extractJoinUrl(text?: string | null): string | null {
   if (!text) return null;
@@ -138,11 +139,28 @@ export default function MeetingsPage() {
   const [weekStart, setWeekStart] = useState<number>(0);
   const [weekAnchor, setWeekAnchor] = useState<Date | null>(null);
   const [todayKey, setTodayKey] = useState<string>("");
+  const [nowDate, setNowDate] = useState<Date | null>(null);
+  const [autoSync, setAutoSync] = useState<boolean>(true);
+  const gridScrollRef = React.useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const now = new Date();
+    setNowDate(now);
     setWeekAnchor(now);
     setTodayKey(dateKey(now));
+    const savedAuto = window.localStorage.getItem(AUTO_SYNC_KEY);
+    if (savedAuto !== null) setAutoSync(savedAuto === "true");
+    const clockTimer = window.setInterval(() => {
+      const tick = new Date();
+      setNowDate(tick);
+      setTodayKey(dateKey(tick));
+    }, 30000);
+    window.setTimeout(() => {
+      if (gridScrollRef.current) {
+        const targetTop = Math.max(0, (now.getHours() - 2) * HOUR_HEIGHT);
+        gridScrollRef.current.scrollTop = targetTop;
+      }
+    }, 80);
     try {
       const savedFeeds = JSON.parse(window.localStorage.getItem(FEEDS_KEY) || "[]");
       if (Array.isArray(savedFeeds)) setFeeds(savedFeeds);
@@ -157,8 +175,50 @@ export default function MeetingsPage() {
       if (typeof custom.detail === "number") setWeekStart(custom.detail);
     };
     window.addEventListener("weekstart:updated", onWs);
-    return () => window.removeEventListener("weekstart:updated", onWs);
+    return () => {
+      window.clearInterval(clockTimer);
+      window.removeEventListener("weekstart:updated", onWs);
+    };
   }, []);
+
+
+  useEffect(() => {
+    if (!autoSync || feeds.length === 0) return;
+    const runSilentSync = async () => {
+      let updated = false;
+      let latest = [...meetings];
+      for (const f of feeds) {
+        try {
+          const res = await fetch("/api/meetings/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: f.url }),
+          });
+          if (!res.ok) continue;
+          const json = await res.json();
+          const rawEvents: { title: string; start_time: string; end_time: string; description: string; url: string | null }[] = json.events || [];
+          const mapped: SyncedMeeting[] = rawEvents.map((ev, idx) => ({
+            id: `${f.id}-${idx}-${ev.start_time}`,
+            provider: f.provider,
+            feedId: f.id,
+            title: ev.title,
+            start_time: ev.start_time,
+            end_time: ev.end_time,
+            description: ev.description,
+            url: ev.url,
+          }));
+          latest = [...latest.filter((m) => m.feedId !== f.id), ...mapped];
+          updated = true;
+        } catch {}
+      }
+      if (updated) {
+        saveMeetingsState(latest);
+      }
+    };
+    runSilentSync();
+    const id = window.setInterval(runSilentSync, 5 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [autoSync, feeds.length]);
 
   function saveMeetingsState(next: SyncedMeeting[]) {
     setMeetings(next);
@@ -387,17 +447,36 @@ export default function MeetingsPage() {
 
         {feeds.length > 0 && (
           <div className="space-y-2 pt-2 border-t border-white/10">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] uppercase tracking-wider text-white/60 font-semibold">Connected Calendars</span>
-              <button
-                type="button"
-                onClick={syncAllFeeds}
-                disabled={syncingId !== null}
-                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-200 hover:text-white cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3 h-3 ${syncingId ? "animate-spin" : ""}`} />
-                {syncingId ? "Syncing..." : "Sync All Feeds"}
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !autoSync;
+                    setAutoSync(next);
+                    window.localStorage.setItem(AUTO_SYNC_KEY, String(next));
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium border transition cursor-pointer ${
+                    autoSync
+                      ? "bg-emerald-400/20 border-emerald-300/50 text-emerald-200"
+                      : "bg-white/5 border-white/15 text-white/60 hover:text-white"
+                  }`}
+                  title="Automatically refresh calendar feeds every 5 minutes"
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${autoSync ? "bg-emerald-300 animate-pulse" : "bg-white/40"}`} />
+                  Auto-Sync: {autoSync ? "On" : "Off"}
+                </button>
+                <button
+                  type="button"
+                  onClick={syncAllFeeds}
+                  disabled={syncingId !== null}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-200 hover:text-white cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3 h-3 ${syncingId ? "animate-spin" : ""}`} />
+                  {syncingId ? "Syncing..." : "Sync All Feeds"}
+                </button>
+              </div>
             </div>
             {feeds.map((f) => (
               <div key={f.id} className="flex items-center justify-between gap-3 rounded-xl bg-black/20 border border-white/10 px-3.5 py-2 text-xs">
@@ -477,9 +556,9 @@ export default function MeetingsPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div ref={gridScrollRef} className="overflow-auto max-h-[560px]">
           <div className="min-w-[700px]">
-            <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b border-white/15 bg-black/15">
+            <div className="sticky top-0 z-30 grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b border-white/15 bg-[#0A252C]/95 backdrop-blur-md">
               <div className="py-2.5 text-center text-[10px] font-medium text-white/40 border-r border-white/10">TIME</div>
               {weekDays.map((d) => {
                 const key = dateKey(d);
@@ -509,7 +588,7 @@ export default function MeetingsPage() {
                     style={{ top: `${idx * HOUR_HEIGHT}px`, height: `${HOUR_HEIGHT}px` }}
                     className="absolute inset-x-0 pr-2 text-right text-[10px] text-white/50 -translate-y-1.5"
                   >
-                    {hr === 12 ? "12 PM" : hr > 12 ? `${hr - 12} PM` : `${hr} AM`}
+                    {hr === 0 ? "12 AM" : hr === 12 ? "12 PM" : hr > 12 ? `${hr - 12} PM` : `${hr} AM`}
                   </div>
                 ))}
               </div>
@@ -530,6 +609,18 @@ export default function MeetingsPage() {
                         className="absolute inset-x-0 border-b border-white/[0.07]"
                       />
                     ))}
+
+                    {isToday && nowDate && (
+                      <div
+                        style={{
+                          top: `${((nowDate.getHours() * 60 + nowDate.getMinutes()) / 60) * HOUR_HEIGHT}px`,
+                        }}
+                        className="absolute inset-x-0 z-20 flex items-center pointer-events-none"
+                      >
+                        <span className="w-2.5 h-2.5 rounded-full bg-rose-400 -ml-1.5 shadow-[0_0_8px_rgba(251,113,133,0.9)]" />
+                        <div className="flex-1 h-[2px] bg-rose-400 shadow-[0_0_6px_rgba(251,113,133,0.8)]" />
+                      </div>
+                    )}
 
                     {dayList.map((m) => {
                       const sDate = new Date(m.start_time);

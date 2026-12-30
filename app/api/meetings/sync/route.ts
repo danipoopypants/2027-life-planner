@@ -13,13 +13,13 @@ function parseIcsDate(raw: string): { iso: string; allDay: boolean } | null {
   const mDt = val.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
   if (mDt) {
     const [, y, mo, d, h, mi, s, z] = mDt;
-    const iso = z === "Z" ? `${y}-${mo}-${d}T${h}:${mi}:${s}Z` : `${y}-${mo}-${d}T${h}:${mi}:${s}Z`;
+    const iso = z === "Z" ? `${y}-${mo}-${d}T${h}:${mi}:${s}Z` : `${y}-${mo}-${d}T${h}:${mi}:${s}`;
     return { iso, allDay: false };
   }
   const mDay = val.match(/^(\d{4})(\d{2})(\d{2})$/);
   if (mDay) {
     const [, y, mo, d] = mDay;
-    return { iso: `${y}-${mo}-${d}T09:00:00.000Z`, allDay: true };
+    return { iso: `${y}-${mo}-${d}T09:00:00`, allDay: true };
   }
   return null;
 }
@@ -27,9 +27,9 @@ function parseIcsDate(raw: string): { iso: string; allDay: boolean } | null {
 function parseIcs(icsText: string) {
   const unfolded = icsText.replace(/\r?\n[ \t]/g, "");
   const blocks = unfolded.split("BEGIN:VEVENT").slice(1);
-  const cutoff = Date.now() - 24 * 3600 * 1000;
+  const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
   const horizon = Date.now() + 180 * 24 * 3600 * 1000;
-  const events: { title: string; start_time: string; description: string; url: string | null; all_day: boolean }[] = [];
+  const events: { title: string; start_time: string; end_time: string; description: string; url: string | null; all_day: boolean }[] = [];
 
   for (const rawBlock of blocks) {
     const block = rawBlock.split("END:VEVENT")[0] || "";
@@ -40,26 +40,33 @@ function parseIcs(icsText: string) {
     };
     const summary = getField("SUMMARY") || "Untitled Meeting";
     const dtStart = getField("DTSTART");
+    const dtEnd = getField("DTEND");
     const desc = getField("DESCRIPTION");
     const loc = getField("LOCATION");
     const urlField = getField("URL");
 
-    const parsed = parseIcsDate(dtStart);
-    if (!parsed) continue;
-    const ts = Date.parse(parsed.iso);
-    if (Number.isNaN(ts) || ts < cutoff || ts > horizon) continue;
+    const parsedStart = parseIcsDate(dtStart);
+    if (!parsedStart) continue;
+    const startTs = Date.parse(parsedStart.iso);
+    if (Number.isNaN(startTs) || startTs < cutoff || startTs > horizon) continue;
+
+    const parsedEnd = dtEnd ? parseIcsDate(dtEnd) : null;
+    const endIso = parsedEnd && !Number.isNaN(Date.parse(parsedEnd.iso)) && Date.parse(parsedEnd.iso) > startTs
+      ? parsedEnd.iso
+      : new Date(startTs + 45 * 60 * 1000).toISOString();
 
     const joinUrl = extractJoinUrl(urlField) || extractJoinUrl(loc) || extractJoinUrl(desc);
     events.push({
       title: summary,
-      start_time: parsed.iso,
+      start_time: new Date(startTs).toISOString(),
+      end_time: new Date(Date.parse(endIso)).toISOString(),
       description: [loc, desc].filter(Boolean).join(" - ").slice(0, 500),
       url: joinUrl,
-      all_day: parsed.allDay,
+      all_day: parsedStart.allDay,
     });
   }
   events.sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
-  return events.slice(0, 80);
+  return events.slice(0, 120);
 }
 
 function isSafeExternalUrl(rawUrl: string): URL | null {
@@ -99,7 +106,7 @@ export async function POST(req: NextRequest) {
       cache: "no-store",
     });
     if (!res.ok) {
-      return NextResponse.json({ error: `Calendar server returned HTTP ${res.status}. Make sure the calendar link is public or secret iCal format.` }, { status: 502 });
+      return NextResponse.json({ error: `Calendar server returned HTTP ${res.status}. Make sure the calendar is set to public.` }, { status: 502 });
     }
 
     const text = await res.text();

@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useSupabaseClient } from "@/lib/supabase/client";
-import { Calendar, Check, ExternalLink, Link2, Plus, RefreshCw, Trash2, Upload, Video } from "lucide-react";
+import { Calendar, Check, ChevronLeft, ChevronRight, ExternalLink, Link2, Plus, RefreshCw, Trash2, Upload, Video, X } from "lucide-react";
 
 type ProviderId = "google" | "apple" | "microsoft";
 
@@ -14,26 +14,31 @@ interface CalendarFeed {
   addedAt: string;
 }
 
-interface MeetingItem {
+interface SyncedMeeting {
   id: string;
+  provider: ProviderId;
+  feedId: string;
   title: string;
   start_time: string;
+  end_time: string;
   description?: string | null;
   url?: string | null;
 }
 
-const PROVIDERS: { id: ProviderId; name: string; badge: string; placeholder: string; hint: string }[] = [
+const PROVIDERS: { id: ProviderId; name: string; badge: string; blockStyle: string; placeholder: string; hint: string }[] = [
   {
     id: "google",
     name: "Google Calendar",
     badge: "Google Meet / Gmail",
+    blockStyle: "bg-sky-500/85 border-sky-200/80 text-white",
     placeholder: "https://google.com",
-    hint: "Google Calendar -> Settings -> Select calendar -> Integrate calendar -> Make available to public -> Public address in iCal format.",
+    hint: "Google Calendar -> Settings -> Select calendar -> Make available to public -> Public address in iCal format.",
   },
   {
     id: "apple",
     name: "Apple / iOS Calendar",
     badge: "iCloud / FaceTime",
+    blockStyle: "bg-emerald-500/85 border-emerald-200/80 text-white",
     placeholder: "webcal://https://icloud.com...",
     hint: "iCloud.com Calendar -> Share icon next to calendar -> Enable Public Calendar -> Copy Link.",
   },
@@ -41,12 +46,17 @@ const PROVIDERS: { id: ProviderId; name: string; badge: string; placeholder: str
     id: "microsoft",
     name: "Microsoft Teams / Outlook",
     badge: "Teams / Office 365",
+    blockStyle: "bg-indigo-500/85 border-indigo-200/80 text-white",
     placeholder: "https://office365.com",
     hint: "Outlook Web -> Settings -> Calendar -> Shared calendars -> Publish a calendar -> Copy ICS link.",
   },
 ];
 
 const FEEDS_KEY = "planner2027_meeting_feeds";
+const MEETINGS_KEY = "planner2027_synced_meetings";
+const START_HOUR = 7;
+const END_HOUR = 21;
+const HOUR_HEIGHT = 52;
 
 function extractJoinUrl(text?: string | null): string | null {
   if (!text) return null;
@@ -56,10 +66,10 @@ function extractJoinUrl(text?: string | null): string | null {
   return anyUrl ? anyUrl[0] : null;
 }
 
-function parseIcsEvents(icsText: string): { title: string; start_time: string; description: string; url: string | null }[] {
+function parseLocalIcs(icsText: string, provider: ProviderId, feedId: string): SyncedMeeting[] {
   const unfolded = icsText.replace(/\r?\n[ \t]/g, "");
   const blocks = unfolded.split("BEGIN:VEVENT").slice(1);
-  const out: { title: string; start_time: string; description: string; url: string | null }[] = [];
+  const out: SyncedMeeting[] = [];
 
   for (const rawBlock of blocks) {
     const block = rawBlock.split("END:VEVENT")[0] || "";
@@ -70,31 +80,48 @@ function parseIcsEvents(icsText: string): { title: string; start_time: string; d
     };
     const summary = getField("SUMMARY") || "Untitled Meeting";
     const dtStart = getField("DTSTART");
+    const dtEnd = getField("DTEND");
     const desc = getField("DESCRIPTION");
     const loc = getField("LOCATION");
     const urlField = getField("URL");
 
-    let iso = "";
-    const mDateTime = dtStart.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
-    const mDateOnly = dtStart.match(/^(\d{4})(\d{2})(\d{2})$/);
-    if (mDateTime) {
-      const [, y, mo, d, h, mi, s, z] = mDateTime;
-      iso = z === "Z" ? `${y}-${mo}-${d}T${h}:${mi}:${s}Z` : new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}`).toISOString();
-    } else if (mDateOnly) {
-      const [, y, mo, d] = mDateOnly;
-      iso = new Date(`${y}-${mo}-${d}T09:00:00`).toISOString();
-    }
-    if (!iso) continue;
+    const parseDt = (raw: string) => {
+      const mDt = raw.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
+      if (mDt) {
+        const [, y, mo, d, h, mi, s, z] = mDt;
+        return z === "Z" ? `${y}-${mo}-${d}T${h}:${mi}:${s}Z` : new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}`).toISOString();
+      }
+      const mDay = raw.match(/^(\d{4})(\d{2})(\d{2})$/);
+      if (mDay) {
+        const [, y, mo, d] = mDay;
+        return new Date(`${y}-${mo}-${d}T09:00:00`).toISOString();
+      }
+      return null;
+    };
 
+    const startIso = parseDt(dtStart);
+    if (!startIso) continue;
+    const startTs = Date.parse(startIso);
+    const endRaw = dtEnd ? parseDt(dtEnd) : null;
+    const endIso = endRaw && Date.parse(endRaw) > startTs ? endRaw : new Date(startTs + 45 * 60 * 1000).toISOString();
     const joinUrl = extractJoinUrl(urlField) || extractJoinUrl(loc) || extractJoinUrl(desc);
+
     out.push({
+      id: `${feedId}-${summary}-${startIso}`,
+      provider,
+      feedId,
       title: summary,
-      start_time: iso,
+      start_time: startIso,
+      end_time: endIso,
       description: [loc, desc].filter(Boolean).join(" - ").slice(0, 500),
       url: joinUrl,
     });
   }
   return out;
+}
+
+function dateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 export default function MeetingsPage() {
@@ -103,36 +130,67 @@ export default function MeetingsPage() {
   const [selectedProvider, setSelectedProvider] = useState<ProviderId>("google");
   const [feedLabel, setFeedLabel] = useState("");
   const [feedUrl, setFeedUrl] = useState("");
-  const [meetings, setMeetings] = useState<MeetingItem[]>([]);
+  const [meetings, setMeetings] = useState<SyncedMeeting[]>([]);
+  const [selectedMeeting, setSelectedMeeting] = useState<SyncedMeeting | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [weekStart, setWeekStart] = useState<number>(0);
+  const [weekAnchor, setWeekAnchor] = useState<Date | null>(null);
+  const [todayKey, setTodayKey] = useState<string>("");
 
   useEffect(() => {
+    const now = new Date();
+    setWeekAnchor(now);
+    setTodayKey(dateKey(now));
     try {
-      const saved = JSON.parse(window.localStorage.getItem(FEEDS_KEY) || "[]");
-      if (Array.isArray(saved)) setFeeds(saved);
+      const savedFeeds = JSON.parse(window.localStorage.getItem(FEEDS_KEY) || "[]");
+      if (Array.isArray(savedFeeds)) setFeeds(savedFeeds);
+      const savedMeetings = JSON.parse(window.localStorage.getItem(MEETINGS_KEY) || "[]");
+      if (Array.isArray(savedMeetings)) setMeetings(savedMeetings);
+      const savedWs = window.localStorage.getItem("planner2027_week_start");
+      if (savedWs !== null) setWeekStart(Number(savedWs));
     } catch {}
+
+    const onWs = (e: Event) => {
+      const custom = e as CustomEvent<number>;
+      if (typeof custom.detail === "number") setWeekStart(custom.detail);
+    };
+    window.addEventListener("weekstart:updated", onWs);
+    return () => window.removeEventListener("weekstart:updated", onWs);
   }, []);
 
-  async function loadMeetings() {
-    if (!supabase) return;
-    const startIso = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-    const { data } = await supabase
-      .from("calendar_events")
-      .select("id, title, start_time, description, url")
-      .gte("start_time", startIso)
-      .order("start_time", { ascending: true })
-      .limit(30);
-    if (data) setMeetings(data);
+  function saveMeetingsState(next: SyncedMeeting[]) {
+    setMeetings(next);
+    window.localStorage.setItem(MEETINGS_KEY, JSON.stringify(next));
   }
 
-  useEffect(() => {
-    loadMeetings();
-  }, [supabase]);
+  async function syncToSupabase(items: SyncedMeeting[]) {
+    if (!supabase || items.length === 0) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { data: existing } = await supabase
+      .from("calendar_events")
+      .select("title, start_time")
+      .gte("start_time", new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString());
+    const seen = new Set((existing || []).map((e) => `${e.title}|${new Date(e.start_time).toISOString().slice(0, 16)}`));
+    const fresh = items.filter((ev) => !seen.has(`${ev.title}|${new Date(ev.start_time).toISOString().slice(0, 16)}`));
+    if (fresh.length > 0) {
+      await supabase.from("calendar_events").insert(
+        fresh.map((ev) => ({
+          title: ev.title,
+          start_time: ev.start_time,
+          description: ev.description || null,
+          url: ev.url || null,
+          all_day: false,
+          user_id: user.id,
+        }))
+      );
+      window.dispatchEvent(new Event("calendar:updated"));
+    }
+  }
 
-  async function syncFeedUrl(url: string, label: string, feedId = "all") {
-    if (!supabase) return;
+  async function syncFeedUrl(url: string, label: string, provider: ProviderId, feedId: string) {
     setSyncingId(feedId);
     setStatusMsg(null);
     try {
@@ -146,45 +204,23 @@ export default function MeetingsPage() {
         setStatusMsg(json.error || "Could not sync calendar feed.");
         return;
       }
-      const incoming: { title: string; start_time: string; description: string; url: string | null; all_day: boolean }[] = json.events || [];
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        setStatusMsg("Please sign in to sync meetings into your calendar.");
-        return;
-      }
-      if (incoming.length === 0) {
-        setStatusMsg(`Connected to ${label}, but no upcoming events were found in the next 6 months.`);
-        return;
-      }
-      const { data: existing } = await supabase
-        .from("calendar_events")
-        .select("title, start_time")
-        .gte("start_time", new Date(Date.now() - 48 * 3600 * 1000).toISOString());
-
-      const seen = new Set((existing || []).map((e) => `${e.title}|${new Date(e.start_time).toISOString().slice(0, 16)}`));
-      const fresh = incoming.filter((ev) => !seen.has(`${ev.title}|${new Date(ev.start_time).toISOString().slice(0, 16)}`));
-
-      if (fresh.length > 0) {
-        const rows = fresh.map((ev) => ({
-          title: ev.title,
-          start_time: ev.start_time,
-          description: ev.description || null,
-          url: ev.url,
-          all_day: ev.all_day,
-          user_id: user.id,
-        }));
-        const { error } = await supabase.from("calendar_events").insert(rows);
-        if (error) throw error;
-        window.dispatchEvent(new Event("calendar:updated"));
-      }
-      await loadMeetings();
-      setStatusMsg(
-        fresh.length > 0
-          ? `Synced ${fresh.length} new meeting${fresh.length === 1 ? "" : "s"} from ${label}!`
-          : `${label} is already up to date (${incoming.length} upcoming event${incoming.length === 1 ? "" : "s"} checked).`
-      );
+      const rawEvents: { title: string; start_time: string; end_time: string; description: string; url: string | null }[] = json.events || [];
+      const mapped: SyncedMeeting[] = rawEvents.map((ev, idx) => ({
+        id: `${feedId}-${idx}-${ev.start_time}`,
+        provider,
+        feedId,
+        title: ev.title,
+        start_time: ev.start_time,
+        end_time: ev.end_time,
+        description: ev.description,
+        url: ev.url,
+      }));
+      const kept = meetings.filter((m) => m.feedId !== feedId);
+      saveMeetingsState([...kept, ...mapped]);
+      await syncToSupabase(mapped);
+      setStatusMsg(`Synced ${mapped.length} meeting${mapped.length === 1 ? "" : "s"} from ${label}!`);
     } catch {
-      setStatusMsg(`Failed to sync ${label}. Please verify the iCal link.`);
+      setStatusMsg(`Failed to sync ${label}. Please verify the public iCal link.`);
     } finally {
       setSyncingId(null);
     }
@@ -192,7 +228,7 @@ export default function MeetingsPage() {
 
   async function syncAllFeeds() {
     for (const f of feeds) {
-      await syncFeedUrl(f.url, f.label, f.id);
+      await syncFeedUrl(f.url, f.label, f.provider, f.id);
     }
   }
 
@@ -205,71 +241,76 @@ export default function MeetingsPage() {
     const id = crypto.randomUUID();
     const next: CalendarFeed[] = [
       ...feeds,
-      {
-        id,
-        provider: selectedProvider,
-        label,
-        url: cleanUrl,
-        addedAt: new Date().toLocaleDateString(),
-      },
+      { id, provider: selectedProvider, label, url: cleanUrl, addedAt: new Date().toLocaleDateString() },
     ];
     setFeeds(next);
     window.localStorage.setItem(FEEDS_KEY, JSON.stringify(next));
     setFeedLabel("");
     setFeedUrl("");
-    await syncFeedUrl(cleanUrl, label, id);
+    await syncFeedUrl(cleanUrl, label, selectedProvider, id);
   }
 
   function handleRemoveFeed(id: string) {
-    const next = feeds.filter((f) => f.id !== id);
-    setFeeds(next);
-    window.localStorage.setItem(FEEDS_KEY, JSON.stringify(next));
+    const nextFeeds = feeds.filter((f) => f.id !== id);
+    setFeeds(nextFeeds);
+    window.localStorage.setItem(FEEDS_KEY, JSON.stringify(nextFeeds));
+    saveMeetingsState(meetings.filter((m) => m.feedId !== id));
   }
 
   async function handleIcsUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file || !supabase) return;
+    if (!file) return;
     setImporting(true);
     setStatusMsg(null);
     try {
       const text = await file.text();
-      const parsed = parseIcsEvents(text);
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        setStatusMsg("Please sign in to save imported meetings.");
-        setImporting(false);
-        return;
-      }
+      const parsed = parseLocalIcs(text, selectedProvider, "manual-ics");
       if (parsed.length === 0) {
-        setStatusMsg("No events found in that .ics file.");
-        setImporting(false);
+        setStatusMsg("No meetings found in that .ics file.");
         return;
       }
-      const rows = parsed.slice(0, 60).map((ev) => ({
-        title: ev.title,
-        start_time: ev.start_time,
-        description: ev.description || null,
-        url: ev.url,
-        all_day: false,
-        user_id: user.id,
-      }));
-      const { error } = await supabase.from("calendar_events").insert(rows);
-      if (error) throw error;
-      window.dispatchEvent(new Event("calendar:updated"));
-      await loadMeetings();
-      setStatusMsg(`Imported ${rows.length} meeting${rows.length === 1 ? "" : "s"} into your calendar!`);
+      const existingKeys = new Set(meetings.map((m) => `${m.title}|${m.start_time.slice(0, 16)}`));
+      const fresh = parsed.filter((m) => !existingKeys.has(`${m.title}|${m.start_time.slice(0, 16)}`));
+      saveMeetingsState([...meetings, ...fresh]);
+      await syncToSupabase(fresh);
+      setStatusMsg(`Imported ${fresh.length} meeting${fresh.length === 1 ? "" : "s"} into your weekly schedule!`);
     } catch {
-      setStatusMsg("Could not parse that .ics file. Please try exporting again.");
+      setStatusMsg("Could not parse that .ics file.");
     } finally {
       setImporting(false);
       e.target.value = "";
     }
   }
 
+  const weekDays = useMemo(() => {
+    const anchor = weekAnchor ?? new Date(2027, 0, 1);
+    const base = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+    const diff = (base.getDay() - weekStart + 7) % 7;
+    base.setDate(base.getDate() - diff);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(base);
+      d.setDate(base.getDate() + i);
+      return d;
+    });
+  }, [weekAnchor, weekStart]);
+
+  const meetingsByDay = useMemo(() => {
+    const map = new Map<string, SyncedMeeting[]>();
+    for (const m of meetings) {
+      const k = dateKey(new Date(m.start_time));
+      const arr = map.get(k) ?? [];
+      arr.push(m);
+      map.set(k, arr);
+    }
+    return map;
+  }, [meetings]);
+
+  const hours = Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, i) => START_HOUR + i);
   const activeMeta = PROVIDERS.find((p) => p.id === selectedProvider)!;
+  if (!weekAnchor) return null;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6 text-white">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6 text-white">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
@@ -277,7 +318,7 @@ export default function MeetingsPage() {
             Meetings & Calendar Sync
           </h1>
           <p className="text-xs sm:text-sm text-white/75 mt-1">
-            Link your Google Calendar, Apple iOS Calendar, or Microsoft Teams / Outlook feed and manage upcoming video calls.
+            Connect Google Calendar, Apple iOS Calendar, or Microsoft Teams / Outlook to view your meetings in a weekly schedule.
           </p>
         </div>
         <label className="inline-flex items-center gap-2 rounded-full bg-white text-[#183830] px-4 py-2 text-xs font-semibold shadow-lg hover:bg-amber-50 cursor-pointer self-start">
@@ -336,18 +377,30 @@ export default function MeetingsPage() {
           />
           <button
             type="submit"
-            className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-white text-[#183830] font-semibold text-xs py-2 px-3 hover:bg-amber-50 cursor-pointer"
+            disabled={syncingId !== null}
+            className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-white text-[#183830] font-semibold text-xs py-2 px-3 hover:bg-amber-50 cursor-pointer disabled:opacity-50"
           >
             <Plus className="w-3.5 h-3.5" />
-            Link
+            {syncingId ? "Syncing..." : "Link"}
           </button>
         </form>
 
         {feeds.length > 0 && (
           <div className="space-y-2 pt-2 border-t border-white/10">
-            <div className="flex items-center justify-between"><span className="text-[11px] uppercase tracking-wider text-white/60 font-semibold">Connected Calendars</span><button type="button" onClick={syncAllFeeds} disabled={syncingId !== null} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-200 hover:text-white cursor-pointer disabled:opacity-50"><RefreshCw className={`w-3 h-3 ${syncingId ? "animate-spin" : ""}`} />{syncingId ? "Syncing..." : "Sync All Feeds"}</button></div>
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] uppercase tracking-wider text-white/60 font-semibold">Connected Calendars</span>
+              <button
+                type="button"
+                onClick={syncAllFeeds}
+                disabled={syncingId !== null}
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-200 hover:text-white cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3 h-3 ${syncingId ? "animate-spin" : ""}`} />
+                {syncingId ? "Syncing..." : "Sync All Feeds"}
+              </button>
+            </div>
             {feeds.map((f) => (
-              <div key={f.id} className="flex items-center justify-between gap-3 rounded-xl bg-black/20 border border-white/10 px-3.5 py-2.5 text-xs">
+              <div key={f.id} className="flex items-center justify-between gap-3 rounded-xl bg-black/20 border border-white/10 px-3.5 py-2 text-xs">
                 <div className="min-w-0">
                   <div className="font-medium text-white flex items-center gap-2">
                     <Link2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -356,19 +409,208 @@ export default function MeetingsPage() {
                   </div>
                   <div className="text-[11px] text-white/50 truncate mt-0.5">{f.url}</div>
                 </div>
-                <div className="flex items-center gap-1 shrink-0"><button type="button" onClick={() => syncFeedUrl(f.url, f.label, f.id)} disabled={syncingId !== null} className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-medium text-amber-100 cursor-pointer disabled:opacity-50" title="Sync now"><RefreshCw className={`w-3 h-3 ${syncingId === f.id ? "animate-spin" : ""}`} />Sync</button><button
-                  type="button"
-                  onClick={() => handleRemoveFeed(f.id)}
-                  className="p-1.5 rounded-lg text-white/60 hover:text-rose-300 hover:bg-white/10 cursor-pointer"
-                  title="Remove calendar link"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button></div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => syncFeedUrl(f.url, f.label, f.provider, f.id)}
+                    disabled={syncingId !== null}
+                    className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-medium text-amber-100 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${syncingId === f.id ? "animate-spin" : ""}`} />
+                    Sync
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveFeed(f.id)}
+                    className="p-1.5 rounded-lg text-white/60 hover:text-rose-300 hover:bg-white/10 cursor-pointer"
+                    title="Remove calendar link"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
         )}
       </section>
+
+      <section className="rounded-3xl bg-[#07262C]/85 border border-white/15 overflow-hidden shadow-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-white/15 bg-black/20">
+          <div className="flex items-center gap-2.5">
+            <Calendar className="w-4 h-4 text-amber-300" />
+            <h2 className="text-sm sm:text-base font-semibold text-white">
+              {weekDays[0].toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setWeekAnchor(new Date())}
+              className="rounded-full border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1 text-xs font-medium text-white cursor-pointer"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const d = new Date(weekAnchor!);
+                d.setDate(d.getDate() - 7);
+                setWeekAnchor(d);
+              }}
+              className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              aria-label="Previous week"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const d = new Date(weekAnchor!);
+                d.setDate(d.getDate() + 7);
+                setWeekAnchor(d);
+              }}
+              className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              aria-label="Next week"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <div className="min-w-[700px]">
+            <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b border-white/15 bg-black/15">
+              <div className="py-2.5 text-center text-[10px] font-medium text-white/40 border-r border-white/10">TIME</div>
+              {weekDays.map((d) => {
+                const key = dateKey(d);
+                const isToday = key === todayKey;
+                return (
+                  <div key={key} className="py-2 text-center border-r border-white/10 last:border-r-0">
+                    <div className={`text-[10px] uppercase tracking-wider font-semibold ${isToday ? "text-amber-300" : "text-white/60"}`}>
+                      {d.toLocaleDateString("en-US", { weekday: "short" })}
+                    </div>
+                    <div
+                      className={`mx-auto mt-1 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
+                        isToday ? "bg-amber-300 text-[#183830] shadow" : "text-white/90"
+                      }`}
+                    >
+                      {d.getDate()}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="relative grid grid-cols-[58px_repeat(7,minmax(0,1fr))]" style={{ height: `${hours.length * HOUR_HEIGHT}px` }}>
+              <div className="relative border-r border-white/10 bg-black/10">
+                {hours.map((hr, idx) => (
+                  <div
+                    key={hr}
+                    style={{ top: `${idx * HOUR_HEIGHT}px`, height: `${HOUR_HEIGHT}px` }}
+                    className="absolute inset-x-0 pr-2 text-right text-[10px] text-white/50 -translate-y-1.5"
+                  >
+                    {hr === 12 ? "12 PM" : hr > 12 ? `${hr - 12} PM` : `${hr} AM`}
+                  </div>
+                ))}
+              </div>
+
+              {weekDays.map((d) => {
+                const key = dateKey(d);
+                const isToday = key === todayKey;
+                const dayList = meetingsByDay.get(key) ?? [];
+                return (
+                  <div
+                    key={key}
+                    className={`relative border-r border-white/10 last:border-r-0 ${isToday ? "bg-amber-300/[0.04]" : ""}`}
+                  >
+                    {hours.map((hr, idx) => (
+                      <div
+                        key={hr}
+                        style={{ top: `${idx * HOUR_HEIGHT}px`, height: `${HOUR_HEIGHT}px` }}
+                        className="absolute inset-x-0 border-b border-white/[0.07]"
+                      />
+                    ))}
+
+                    {dayList.map((m) => {
+                      const sDate = new Date(m.start_time);
+                      const eDate = new Date(m.end_time);
+                      const startMins = (sDate.getHours() - START_HOUR) * 60 + sDate.getMinutes();
+                      const durMins = Math.max(30, Math.round((eDate.getTime() - sDate.getTime()) / 60000));
+                      const clampedStart = Math.max(0, Math.min((hours.length - 0.5) * 60, startMins));
+                      const topPx = (clampedStart / 60) * HOUR_HEIGHT + 1;
+                      const heightPx = Math.max(24, Math.min(((hours.length * 60 - clampedStart) / 60) * HOUR_HEIGHT - 2, (durMins / 60) * HOUR_HEIGHT - 2));
+                      const style = PROVIDERS.find((p) => p.id === m.provider)?.blockStyle || PROVIDERS[0].blockStyle;
+
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setSelectedMeeting(m)}
+                          style={{ top: `${topPx}px`, height: `${heightPx}px` }}
+                          className={`absolute inset-x-1 rounded-lg border-l-4 px-2 py-1 text-left shadow-md overflow-hidden transition hover:brightness-110 cursor-pointer ${style}`}
+                        >
+                          <div className="text-[11px] font-bold leading-tight truncate">{m.title}</div>
+                          {heightPx >= 34 && (
+                            <div className="text-[10px] opacity-90 truncate mt-0.5">
+                              {sDate.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {selectedMeeting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setSelectedMeeting(null)}>
+          <div
+            className="w-full max-w-md rounded-3xl bg-[#0B2930] border border-white/20 p-5 text-white shadow-2xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/15 text-amber-200 font-semibold">
+                  {selectedMeeting.provider}
+                </span>
+                <h3 className="text-base font-bold mt-1.5">{selectedMeeting.title}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedMeeting(null)}
+                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/80 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="text-xs text-amber-200">
+              {new Date(selectedMeeting.start_time).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })} •{" "}
+              {new Date(selectedMeeting.start_time).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} -{" "}
+              {new Date(selectedMeeting.end_time).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+            </div>
+            {selectedMeeting.description && (
+              <p className="text-xs text-white/75 bg-black/25 rounded-xl p-3 border border-white/10 max-h-32 overflow-y-auto">
+                {selectedMeeting.description}
+              </p>
+            )}
+            {selectedMeeting.url && (
+              <a
+                href={selectedMeeting.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-white text-[#183830] px-4 py-2 text-xs font-semibold hover:bg-amber-50"
+              >
+                Join Video Call
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

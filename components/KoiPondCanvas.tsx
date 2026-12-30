@@ -70,6 +70,7 @@ export default function KoiPondCanvas() {
     let dpr = window.devicePixelRatio || 1;
     let width = 0;
     let height = 0;
+    let drawNow: ((now?: number) => void) | null = null;
 
     function resize() {
       const rect = container.getBoundingClientRect();
@@ -81,6 +82,7 @@ export default function KoiPondCanvas() {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawNow?.(performance.now());
     }
     resize();
     window.addEventListener("resize", resize);
@@ -256,7 +258,7 @@ export default function KoiPondCanvas() {
       ctx.restore();
     }
 
-    function loop(now = 0) {
+    drawNow = function draw(now = 0) {
       if (!lastFrameRef.current) lastFrameRef.current = now;
       const dt = Math.min(0.05, (now - lastFrameRef.current) * 0.001);
       lastFrameRef.current = now;
@@ -302,9 +304,14 @@ export default function KoiPondCanvas() {
         el.style.display = "block";
       });
 
+    };
+
+    function loop(now = 0) {
+      drawNow?.(now);
       rafRef.current = requestAnimationFrame(loop);
     }
 
+    drawNow?.(performance.now());
     rafRef.current = requestAnimationFrame(loop);
     return () => {
       window.removeEventListener("resize", resize);

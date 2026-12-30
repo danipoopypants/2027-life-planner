@@ -328,6 +328,7 @@ export default function HkLanternCanvas({ backgroundOnly = false }: { background
       canvas.style.height = `${height}px`;
       main.setTransform(dpr, 0, 0, dpr, 0, 0);
       bgKey = "";
+      renderFrame(performance.now());
     };
     resize();
     const observer = new ResizeObserver(resize);
@@ -369,8 +370,7 @@ export default function HkLanternCanvas({ backgroundOnly = false }: { background
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
-    const loop = (now = 0) => {
-      raf = requestAnimationFrame(loop);
+    const renderFrame = (now = performance.now()) => {
       if (!width) return;
       const t = still ? 0 : now / 1000;
       const day = isDayNow(skyModeRef.current);
@@ -416,6 +416,11 @@ export default function HkLanternCanvas({ backgroundOnly = false }: { background
       main.imageSmoothingEnabled = false;
       main.drawImage(px, 0, 0, sceneW, height);
     };
+    const loop = (now = 0) => {
+      renderFrame(now);
+      raf = requestAnimationFrame(loop);
+    };
+    renderFrame(performance.now());
     raf = requestAnimationFrame(loop);
 
     return () => {

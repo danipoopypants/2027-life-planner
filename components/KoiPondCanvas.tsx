@@ -74,6 +74,8 @@ export default function KoiPondCanvas() {
 
     function resize() {
       const rect = container.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      if (Math.abs(rect.width - width) < 1 && Math.abs(rect.height - height) < 1) return;
       dpr = window.devicePixelRatio || 1;
       width = rect.width;
       height = rect.height;
@@ -82,7 +84,6 @@ export default function KoiPondCanvas() {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawNow?.(performance.now());
     }
     resize();
     window.addEventListener("resize", resize);

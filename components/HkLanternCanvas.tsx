@@ -315,6 +315,7 @@ export default function HkLanternCanvas({ backgroundOnly = false }: { background
     const resize = () => {
       const rect = container.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
+      if (Math.abs(rect.width - width) < 1 && Math.abs(rect.height - height) < 1) return;
       width = rect.width;
       height = rect.height;
       sceneW = Math.max(width, window.innerWidth);
@@ -328,7 +329,6 @@ export default function HkLanternCanvas({ backgroundOnly = false }: { background
       canvas.style.height = `${height}px`;
       main.setTransform(dpr, 0, 0, dpr, 0, 0);
       bgKey = "";
-      renderFrame(performance.now());
     };
     resize();
     const observer = new ResizeObserver(resize);

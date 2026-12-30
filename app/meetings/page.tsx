@@ -106,6 +106,7 @@ export default function MeetingsPage() {
   const [meetings, setMeetings] = useState<MeetingItem[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [syncingId, setSyncingId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -130,17 +131,85 @@ export default function MeetingsPage() {
     loadMeetings();
   }, [supabase]);
 
-  function handleSaveFeed(e: React.FormEvent) {
+  async function syncFeedUrl(url: string, label: string, feedId = "all") {
+    if (!supabase) return;
+    setSyncingId(feedId);
+    setStatusMsg(null);
+    try {
+      const res = await fetch("/api/meetings/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setStatusMsg(json.error || "Could not sync calendar feed.");
+        return;
+      }
+      const incoming: { title: string; start_time: string; description: string; url: string | null; all_day: boolean }[] = json.events || [];
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        setStatusMsg("Please sign in to sync meetings into your calendar.");
+        return;
+      }
+      if (incoming.length === 0) {
+        setStatusMsg(`Connected to ${label}, but no upcoming events were found in the next 6 months.`);
+        return;
+      }
+      const { data: existing } = await supabase
+        .from("calendar_events")
+        .select("title, start_time")
+        .gte("start_time", new Date(Date.now() - 48 * 3600 * 1000).toISOString());
+
+      const seen = new Set((existing || []).map((e) => `${e.title}|${new Date(e.start_time).toISOString().slice(0, 16)}`));
+      const fresh = incoming.filter((ev) => !seen.has(`${ev.title}|${new Date(ev.start_time).toISOString().slice(0, 16)}`));
+
+      if (fresh.length > 0) {
+        const rows = fresh.map((ev) => ({
+          title: ev.title,
+          start_time: ev.start_time,
+          description: ev.description || null,
+          url: ev.url,
+          all_day: ev.all_day,
+          user_id: user.id,
+        }));
+        const { error } = await supabase.from("calendar_events").insert(rows);
+        if (error) throw error;
+        window.dispatchEvent(new Event("calendar:updated"));
+      }
+      await loadMeetings();
+      setStatusMsg(
+        fresh.length > 0
+          ? `Synced ${fresh.length} new meeting${fresh.length === 1 ? "" : "s"} from ${label}!`
+          : `${label} is already up to date (${incoming.length} upcoming event${incoming.length === 1 ? "" : "s"} checked).`
+      );
+    } catch {
+      setStatusMsg(`Failed to sync ${label}. Please verify the iCal link.`);
+    } finally {
+      setSyncingId(null);
+    }
+  }
+
+  async function syncAllFeeds() {
+    for (const f of feeds) {
+      await syncFeedUrl(f.url, f.label, f.id);
+    }
+  }
+
+  async function handleSaveFeed(e: React.FormEvent) {
     e.preventDefault();
     if (!feedUrl.trim()) return;
     const providerMeta = PROVIDERS.find((p) => p.id === selectedProvider)!;
+    const cleanUrl = feedUrl.trim();
+    const label = feedLabel.trim() || providerMeta.name;
+    const id = crypto.randomUUID();
     const next: CalendarFeed[] = [
       ...feeds,
       {
-        id: crypto.randomUUID(),
+        id,
         provider: selectedProvider,
-        label: feedLabel.trim() || providerMeta.name,
-        url: feedUrl.trim(),
+        label,
+        url: cleanUrl,
         addedAt: new Date().toLocaleDateString(),
       },
     ];
@@ -148,7 +217,7 @@ export default function MeetingsPage() {
     window.localStorage.setItem(FEEDS_KEY, JSON.stringify(next));
     setFeedLabel("");
     setFeedUrl("");
-    setStatusMsg(`${providerMeta.name} feed saved! You can also import an .ics file above to sync events right into your calendar.`);
+    await syncFeedUrl(cleanUrl, label, id);
   }
 
   function handleRemoveFeed(id: string) {
@@ -276,7 +345,7 @@ export default function MeetingsPage() {
 
         {feeds.length > 0 && (
           <div className="space-y-2 pt-2 border-t border-white/10">
-            <div className="text-[11px] uppercase tracking-wider text-white/60 font-semibold">Connected Calendars</div>
+            <div className="flex items-center justify-between"><span className="text-[11px] uppercase tracking-wider text-white/60 font-semibold">Connected Calendars</span><button type="button" onClick={syncAllFeeds} disabled={syncingId !== null} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-200 hover:text-white cursor-pointer disabled:opacity-50"><RefreshCw className={`w-3 h-3 ${syncingId ? "animate-spin" : ""}`} />{syncingId ? "Syncing..." : "Sync All Feeds"}</button></div>
             {feeds.map((f) => (
               <div key={f.id} className="flex items-center justify-between gap-3 rounded-xl bg-black/20 border border-white/10 px-3.5 py-2.5 text-xs">
                 <div className="min-w-0">
@@ -287,14 +356,14 @@ export default function MeetingsPage() {
                   </div>
                   <div className="text-[11px] text-white/50 truncate mt-0.5">{f.url}</div>
                 </div>
-                <button
+                <div className="flex items-center gap-1 shrink-0"><button type="button" onClick={() => syncFeedUrl(f.url, f.label, f.id)} disabled={syncingId !== null} className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-medium text-amber-100 cursor-pointer disabled:opacity-50" title="Sync now"><RefreshCw className={`w-3 h-3 ${syncingId === f.id ? "animate-spin" : ""}`} />Sync</button><button
                   type="button"
                   onClick={() => handleRemoveFeed(f.id)}
                   className="p-1.5 rounded-lg text-white/60 hover:text-rose-300 hover:bg-white/10 cursor-pointer"
                   title="Remove calendar link"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                </button></div>
               </div>
             ))}
           </div>

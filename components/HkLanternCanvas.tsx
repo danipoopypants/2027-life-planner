@@ -32,7 +32,18 @@ const PX_H = 360;
 const BG_COLORS = ["#DC2626", "#F97316", "#FBBF24", "#2563EB", "#DB2777", "#0D9488", "#7C3AED"];
 const BG_SHAPES: Shape[] = ["round", "stripe", "diamond", "round", "palace", "stripe", "star"];
 
-const isDayNow = () => {
+export type HkSkyMode = "auto" | "light" | "dark";
+export const HK_SKY_MODE_KEY = "planner2027_hk_sky_mode";
+
+export function loadHkSkyMode(): HkSkyMode {
+  if (typeof window === "undefined") return "auto";
+  const v = window.localStorage.getItem(HK_SKY_MODE_KEY);
+  return v === "light" || v === "dark" || v === "auto" ? v : "auto";
+}
+
+const isDayNow = (mode: HkSkyMode) => {
+  if (mode === "light") return true;
+  if (mode === "dark") return false;
   const h = new Date().getHours();
   return h >= DAY_START && h < DAY_END;
 };
@@ -257,6 +268,7 @@ export default function HkLanternCanvas({ backgroundOnly = false }: { background
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nodeRefs = useRef<(HTMLDivElement | null)[]>([]);
   const themeRef = useRef<KoiThemeConfig>(DEFAULT_KOI_THEME);
+  const skyModeRef = useRef<HkSkyMode>("auto");
   const hoveredRef = useRef<number | null>(null);
   const selectedRef = useRef<number | null>(null);
   const moveModeRef = useRef(false);
@@ -265,11 +277,20 @@ export default function HkLanternCanvas({ backgroundOnly = false }: { background
 
   useEffect(() => {
     themeRef.current = loadKoiTheme();
+    skyModeRef.current = loadHkSkyMode();
     const onTheme = (e: Event) => {
       themeRef.current = (e as CustomEvent<KoiThemeConfig>).detail || loadKoiTheme();
     };
+    const onSkyMode = (e: Event) => {
+      const custom = e as CustomEvent<HkSkyMode>;
+      skyModeRef.current = custom.detail || loadHkSkyMode();
+    };
     window.addEventListener("koi:theme-updated", onTheme);
-    return () => window.removeEventListener("koi:theme-updated", onTheme);
+    window.addEventListener("hk:sky-mode-updated", onSkyMode);
+    return () => {
+      window.removeEventListener("koi:theme-updated", onTheme);
+      window.removeEventListener("hk:sky-mode-updated", onSkyMode);
+    };
   }, []);
 
   useEffect(() => {
@@ -352,7 +373,7 @@ export default function HkLanternCanvas({ backgroundOnly = false }: { background
       raf = requestAnimationFrame(loop);
       if (!width) return;
       const t = still ? 0 : now / 1000;
-      const day = isDayNow();
+      const day = isDayNow(skyModeRef.current);
       const cx = Math.round((W * Math.min(1, width / sceneW)) / 2);
       if (bgKey !== `${day}|${W}|${cx}`) {
         bgKey = `${day}|${W}|${cx}`;

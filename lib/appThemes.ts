@@ -1,4 +1,4 @@
-export type AppThemeId = "koi-pond" | "garden" | "sakura" | string;
+export type AppThemeId = "koi-pond" | "garden" | "sakura" | "hk-lantern" | string;
 
 export interface AppThemeDefinition {
   id: AppThemeId;
@@ -39,6 +39,15 @@ export const APP_THEMES: AppThemeDefinition[] = [
     swatchSecondary: "#F9A8D4",
     swatchAccent: "#3B1D4A",
     bgGradient: "linear-gradient(180deg, #0F1029 0%, #261C47 50%, #141A33 100%)",
+  },
+  {
+    id: "hk-lantern",
+    name: "Hong Kong Lantern District",
+    tagline: "Neon tong lau streets, harbour skyline & day-to-night glowing lanterns",
+    swatchPrimary: "#7F1D1D",
+    swatchSecondary: "#FBBF24",
+    swatchAccent: "#1E1B4B",
+    bgGradient: "linear-gradient(180deg, #1E1B4B 0%, #7F1D1D 55%, #111827 100%)",
   },
 ];
 

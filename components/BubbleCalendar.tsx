@@ -214,7 +214,7 @@ export default function BubbleCalendar({ expanded = false }: { expanded?: boolea
                     strokeLinecap="round"
                   />
                 </svg>
-              ) : activeTheme === "sakura" ? (
+              ) : activeTheme === "hk-lantern" ? (<svg viewBox="0 0 40 40" className="absolute inset-0 w-full h-full pointer-events-none"><rect x="13" y="3.5" width="14" height="2.5" rx="1" fill="#FBBF24" /><rect x="13" y="33.5" width="14" height="2.5" rx="1" fill="#FBBF24" /><line x1="20" y1="36" x2="20" y2="39.5" stroke="#F59E0B" strokeWidth="1.5" strokeLinecap="round" /><rect x="6" y="6" width="28" height="27.5" rx="11" fill={isToday ? "#F97316" : "#DC2626"} fillOpacity="0.9" stroke={isToday ? "#FDE047" : "rgba(253,224,71,0.65)"} strokeWidth={isToday ? "1.8" : "1.1"} /></svg>) : activeTheme === "sakura" ? (
                 <svg viewBox="0 0 40 40" className="absolute inset-0 w-full h-full pointer-events-none">
                   <defs>
                     <radialGradient id={`lilypad-grad-${d}`} cx="38%" cy="32%" r="68%">

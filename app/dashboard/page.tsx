@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import KoiPondCanvas from "@/components/KoiPondCanvas";
 import GardenMeadowCanvas from "@/components/GardenMeadowCanvas";
 import SakuraTwilightCanvas from "@/components/SakuraTwilightCanvas";
+import HkLanternCanvas from "@/components/HkLanternCanvas";
 import { AppThemeId, loadActiveTheme } from "@/lib/appThemes";
 import CommandCenter from "@/components/CommandCenter";
 import PondStickers from "@/components/PondStickers";
@@ -35,7 +36,7 @@ export default function DashboardPage() {
   }, [mobileSheetOpen]);
 
   return (
-    <div className={`relative h-[100dvh] md:min-h-screen w-full overflow-hidden text-white flex flex-col md:flex-row ${activeTheme === "garden" ? "bg-[#7BA168]" : activeTheme === "sakura" ? "bg-[#13112B]" : "bg-[#06242B]"}`}>
+    <div className={`relative h-[100dvh] md:min-h-screen w-full overflow-hidden text-white flex flex-col md:flex-row ${activeTheme === "garden" ? "bg-[#7BA168]" : activeTheme === "sakura" ? "bg-[#13112B]" : activeTheme === "hk-lantern" ? "bg-[#130D24]" : "bg-[#06242B]"}`}>
       {/* Full-Bleed Theme Background */}
       {activeTheme === "koi-pond" ? (
         <>
@@ -53,7 +54,7 @@ export default function DashboardPage() {
 
       {/* Primary Interactive Pond / Garden (Full Screen on Mobile, Left Pane on iPad/Desktop) */}
       <div className="flex-1 h-[100dvh] md:h-screen overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]">
-        {activeTheme === "garden" ? <GardenMeadowCanvas /> : activeTheme === "sakura" ? <SakuraTwilightCanvas /> : <KoiPondCanvas />}
+        {activeTheme === "garden" ? <GardenMeadowCanvas /> : activeTheme === "sakura" ? <SakuraTwilightCanvas /> : activeTheme === "hk-lantern" ? <HkLanternCanvas /> : <KoiPondCanvas />}
         <PondStickers />
         <KoiColorCustomizer />
       </div>

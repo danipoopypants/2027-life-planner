@@ -315,17 +315,18 @@ export default function HkLanternCanvas({ backgroundOnly = false }: { background
     const resize = () => {
       const rect = container.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      if (Math.abs(rect.width - width) < 1 && Math.abs(rect.height - height) < 1) return;
       width = rect.width;
-      height = rect.height;
-      sceneW = Math.max(width, window.innerWidth);
-      W = Math.max(160, Math.round((PX_H * sceneW) / height));
-      px.width = bg.width = W;
-      px.height = bg.height = PX_H;
+      const nextHeight = rect.height;
+      const nextSceneW = Math.max(width, window.innerWidth);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const targetW = Math.floor(sceneW * dpr);
-      const targetH = Math.floor(height * dpr);
-      if (canvas.width !== targetW || canvas.height !== targetH) {
+      const targetW = Math.floor(nextSceneW * dpr);
+      const targetH = Math.floor(nextHeight * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH || nextSceneW !== sceneW || nextHeight !== height) {
+        height = nextHeight;
+        sceneW = nextSceneW;
+        W = Math.max(160, Math.round((PX_H * sceneW) / height));
+        px.width = bg.width = W;
+        px.height = bg.height = PX_H;
         canvas.width = targetW;
         canvas.height = targetH;
         canvas.style.width = `${sceneW}px`;

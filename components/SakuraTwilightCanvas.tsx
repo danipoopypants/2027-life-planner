@@ -1230,17 +1230,23 @@ export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backg
       const rect = container.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       width = rect.width;
-      height = rect.height;
-      sceneW = Math.max(width, window.innerWidth);
+      const nextH = rect.height;
+      const nextSceneW = Math.max(width, window.innerWidth);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.floor(sceneW * dpr);
-      canvas.height = Math.floor(height * dpr);
-      canvas.style.width = `${sceneW}px`;
-      canvas.style.height = `${height}px`;
-      main.setTransform(dpr, 0, 0, dpr, 0, 0);
-      px.width = Math.max(170, Math.round((PX_H * sceneW) / height));
+      const targetW = Math.floor(nextSceneW * dpr);
+      const targetH = Math.floor(nextH * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH || nextSceneW !== sceneW || nextH !== height) {
+        height = nextH;
+        sceneW = nextSceneW;
+        canvas.width = targetW;
+        canvas.height = targetH;
+        canvas.style.width = `${sceneW}px`;
+        canvas.style.height = `${height}px`;
+        main.setTransform(dpr, 0, 0, dpr, 0, 0);
+        px.width = Math.max(170, Math.round((PX_H * sceneW) / height));
+      }
       scene.resize(px.width, Math.round(px.width * Math.min(1, width / sceneW)));
-      draw(performance.now());
+      if (still) draw(performance.now());
     };
 
     const onTheme = (e: Event) => {

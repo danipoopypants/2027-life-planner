@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import ThemeSwitcher from "./ThemeSwitcher";
-import { Fish, Flower2, Move, Palette, Plus, RotateCcw, Settings, Sparkles, X } from "lucide-react";
+import { Fish, Flower2, Lamp, Move, Palette, Plus, RotateCcw, Settings, Sparkles, X } from "lucide-react";
 import { AppThemeId, loadActiveTheme } from "@/lib/appThemes";
 import {
   DEFAULT_KOI_ORANGE,
@@ -64,7 +64,7 @@ export default function KoiColorCustomizer() {
         <div className="mb-3 w-full max-w-[340px] sm:w-[360px] rounded-3xl bg-[#07262C]/90 backdrop-blur-2xl border border-cyan-100/30 p-4 shadow-2xl text-white space-y-3.5">
           <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
             <div className="flex items-center gap-2">
-              <Fish className="w-4 h-4 text-amber-200" />
+              {activeTheme === "hk-lantern" ? <Lamp className="w-4 h-4 text-amber-200" /> : (activeTheme === "sakura" || activeTheme === "garden") ? <Flower2 className="w-4 h-4 text-amber-200" /> : <Fish className="w-4 h-4 text-amber-200" />}
               <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-50">{activeTheme === "garden" ? "Flower Colours" : activeTheme === "sakura" ? "Lotus Colours" : activeTheme === "hk-lantern" ? "Lantern Colours" : "Koi Fish Colours"}</h3>
             </div>
             <div className="flex items-center gap-1.5">
@@ -110,13 +110,7 @@ export default function KoiColorCustomizer() {
               </button>
             ))}
           </div>
-          {cfg.mode === "default" && (
-            <div className="flex items-center justify-between rounded-2xl bg-white/5 border border-white/10 px-3.5 py-2.5 text-xs">
-              <span className="text-cyan-100/85">Classic Kohaku Koi Orange</span>
-              <span className="w-5 h-5 rounded-full border border-white/30" style={{ backgroundColor: DEFAULT_KOI_ORANGE }} />
-            </div>
-          )}
-
+          
           {cfg.mode === "single" && (
             <div className="flex flex-wrap gap-2 items-center">
               {PRESET_KOI_COLORS.map((p) => (
@@ -146,13 +140,7 @@ export default function KoiColorCustomizer() {
             </div>
           )}
 
-          {cfg.mode === "rainbow" && (
-            <div className="rounded-2xl bg-gradient-to-r from-rose-400/20 via-amber-300/20 to-cyan-400/20 border border-white/15 px-3.5 py-2.5 text-xs text-amber-50 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-200 shrink-0" />
-              <span>All 7 koi shimmer smoothly across a full spectrum rainbow!</span>
-            </div>
-          )}
-
+          
           {cfg.mode === "rotation" && (
             <div className="space-y-2.5">
               <p className="text-[11px] text-cyan-200/75">Select 2+ colours to cycle through every few seconds:</p>
@@ -244,7 +232,7 @@ export default function KoiColorCustomizer() {
           onClick={() => setOpen((v) => !v)}
           className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-white hover:bg-sky-50 text-[#183830] text-xs font-semibold shadow-xl border border-white transition cursor-pointer"
         >
-          {(activeTheme === "garden" || activeTheme === "sakura") ? <Flower2 className="w-4 h-4 text-[#183830]" /> : <Fish className="w-4 h-4 text-[#183830]" />}
+          {activeTheme === "hk-lantern" ? <Lamp className="w-4 h-4 text-[#183830]" /> : (activeTheme === "sakura" || activeTheme === "garden") ? <Flower2 className="w-4 h-4 text-[#183830]" /> : <Fish className="w-4 h-4 text-[#183830]" />}
           <span>{activeTheme === "garden" ? "Change Flower Colour" : activeTheme === "sakura" ? "Change Lotus Colour" : activeTheme === "hk-lantern" ? "Change Lantern Colour" : "Change Fish Colour"}</span>
         </button>
 

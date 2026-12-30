@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSupabaseClient } from "@/lib/supabase/client";
-import { Calendar, Check, ChevronLeft, ChevronRight, ExternalLink, Link2, Plus, RefreshCw, Trash2, Upload, Video, X } from "lucide-react";
+import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Link2, Plus, RefreshCw, Trash2, Upload, Video, X } from "lucide-react";
 
 type ProviderId = "google" | "apple" | "microsoft";
 
@@ -141,34 +141,39 @@ export default function MeetingsPage() {
   const [todayKey, setTodayKey] = useState<string>("");
   const [nowDate, setNowDate] = useState<Date | null>(null);
   const [autoSync, setAutoSync] = useState<boolean>(true);
-  const gridScrollRef = React.useRef<HTMLDivElement | null>(null);
+  const [linkMenuOpen, setLinkMenuOpen] = useState<boolean>(false);
+  const gridScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const now = new Date();
     setNowDate(now);
     setWeekAnchor(now);
     setTodayKey(dateKey(now));
-    const savedAuto = window.localStorage.getItem(AUTO_SYNC_KEY);
-    if (savedAuto !== null) setAutoSync(savedAuto === "true");
+    try {
+      const savedFeeds = JSON.parse(window.localStorage.getItem(FEEDS_KEY) || "[]");
+      if (Array.isArray(savedFeeds)) {
+        setFeeds(savedFeeds);
+        if (savedFeeds.length === 0) setLinkMenuOpen(true);
+      }
+      const savedMeetings = JSON.parse(window.localStorage.getItem(MEETINGS_KEY) || "[]");
+      if (Array.isArray(savedMeetings)) setMeetings(savedMeetings);
+      const savedWs = window.localStorage.getItem("planner2027_week_start");
+      if (savedWs !== null) setWeekStart(Number(savedWs));
+      const savedAuto = window.localStorage.getItem(AUTO_SYNC_KEY);
+      if (savedAuto !== null) setAutoSync(savedAuto === "true");
+    } catch {}
+
     const clockTimer = window.setInterval(() => {
       const tick = new Date();
       setNowDate(tick);
       setTodayKey(dateKey(tick));
     }, 30000);
+
     window.setTimeout(() => {
       if (gridScrollRef.current) {
-        const targetTop = Math.max(0, (now.getHours() - 2) * HOUR_HEIGHT);
-        gridScrollRef.current.scrollTop = targetTop;
+        gridScrollRef.current.scrollTop = Math.max(0, (now.getHours() - 2) * HOUR_HEIGHT);
       }
-    }, 80);
-    try {
-      const savedFeeds = JSON.parse(window.localStorage.getItem(FEEDS_KEY) || "[]");
-      if (Array.isArray(savedFeeds)) setFeeds(savedFeeds);
-      const savedMeetings = JSON.parse(window.localStorage.getItem(MEETINGS_KEY) || "[]");
-      if (Array.isArray(savedMeetings)) setMeetings(savedMeetings);
-      const savedWs = window.localStorage.getItem("planner2027_week_start");
-      if (savedWs !== null) setWeekStart(Number(savedWs));
-    } catch {}
+    }, 100);
 
     const onWs = (e: Event) => {
       const custom = e as CustomEvent<number>;
@@ -181,6 +186,10 @@ export default function MeetingsPage() {
     };
   }, []);
 
+  function saveMeetingsState(next: SyncedMeeting[]) {
+    setMeetings(next);
+    window.localStorage.setItem(MEETINGS_KEY, JSON.stringify(next));
+  }
 
   useEffect(() => {
     if (!autoSync || feeds.length === 0) return;
@@ -211,19 +220,12 @@ export default function MeetingsPage() {
           updated = true;
         } catch {}
       }
-      if (updated) {
-        saveMeetingsState(latest);
-      }
+      if (updated) saveMeetingsState(latest);
     };
     runSilentSync();
     const id = window.setInterval(runSilentSync, 5 * 60 * 1000);
     return () => window.clearInterval(id);
   }, [autoSync, feeds.length]);
-
-  function saveMeetingsState(next: SyncedMeeting[]) {
-    setMeetings(next);
-    window.localStorage.setItem(MEETINGS_KEY, JSON.stringify(next));
-  }
 
   async function syncToSupabase(items: SyncedMeeting[]) {
     if (!supabase || items.length === 0) return;
@@ -370,151 +372,172 @@ export default function MeetingsPage() {
   if (!weekAnchor) return null;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6 text-white">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-4 text-white">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
             <Video className="w-6 h-6 text-amber-300" />
             Meetings & Calendar Sync
           </h1>
-          <p className="text-xs sm:text-sm text-white/75 mt-1">
-            Connect Google Calendar, Apple iOS Calendar, or Microsoft Teams / Outlook to view your meetings in a weekly schedule.
+          <p className="text-xs text-white/75 mt-0.5">
+            Weekly schedule synced from Google, Apple iOS & Microsoft Teams.
           </p>
         </div>
-        <label className="inline-flex items-center gap-2 rounded-full bg-white text-[#183830] px-4 py-2 text-xs font-semibold shadow-lg hover:bg-amber-50 cursor-pointer self-start">
-          <Upload className="w-3.5 h-3.5" />
-          {importing ? "Importing..." : "Import .ics File"}
-          <input type="file" accept=".ics,text/calendar" onChange={handleIcsUpload} className="sr-only" />
-        </label>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !autoSync;
+              setAutoSync(next);
+              window.localStorage.setItem(AUTO_SYNC_KEY, String(next));
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+              autoSync
+                ? "bg-emerald-400/20 border-emerald-300/60 text-emerald-100"
+                : "bg-white/10 border-white/20 text-white/70 hover:text-white"
+            }`}
+          >
+            <span className={`w-2 h-2 rounded-full ${autoSync ? "bg-emerald-300 animate-pulse" : "bg-white/40"}`} />
+            Auto-Sync: {autoSync ? "On" : "Off"}
+          </button>
+
+          {feeds.length > 0 && (
+            <button
+              type="button"
+              onClick={syncAllFeeds}
+              disabled={syncingId !== null}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 hover:bg-white/20 px-3.5 py-1.5 text-xs font-semibold text-amber-100 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingId ? "animate-spin" : ""}`} />
+              {syncingId ? "Syncing..." : "Sync Now"}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setLinkMenuOpen((o) => !o)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white text-[#183830] px-4 py-1.5 text-xs font-semibold shadow-lg hover:bg-amber-50 cursor-pointer"
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            <span>Link Calendars ({feeds.length})</span>
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${linkMenuOpen ? "rotate-180" : ""}`} />
+          </button>
+        </div>
       </div>
 
       {statusMsg && (
-        <div className="rounded-2xl border border-amber-200/35 bg-white/10 backdrop-blur-xl px-4 py-3 text-xs text-amber-100 flex items-center gap-2">
-          <Check className="w-4 h-4 text-emerald-300 shrink-0" />
-          <span>{statusMsg}</span>
+        <div className="rounded-2xl border border-amber-200/35 bg-white/10 backdrop-blur-xl px-4 py-2.5 text-xs text-amber-100 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Check className="w-4 h-4 text-emerald-300 shrink-0" />
+            <span>{statusMsg}</span>
+          </div>
+          <button type="button" onClick={() => setStatusMsg(null)} className="text-white/60 hover:text-white cursor-pointer">
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
-      <section className="rounded-3xl bg-[#07262C]/80 border border-white/15 p-5 sm:p-6 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {PROVIDERS.map((prov) => {
-            const active = selectedProvider === prov.id;
-            return (
-              <button
-                key={prov.id}
-                type="button"
-                onClick={() => setSelectedProvider(prov.id)}
-                className={`text-left rounded-2xl border p-3.5 transition cursor-pointer ${
-                  active ? "border-amber-300 bg-white/15 shadow-lg" : "border-white/15 bg-white/5 hover:bg-white/10"
-                }`}
-              >
-                <div className="text-xs font-semibold text-white">{prov.name}</div>
-                <div className="text-[11px] text-white/65 mt-0.5">{prov.badge}</div>
-              </button>
-            );
-          })}
-        </div>
-
-        <p className="text-xs text-white/75 bg-black/20 rounded-xl px-3.5 py-2.5 border border-white/10">
-          <strong className="text-amber-200">How to find your link:</strong> {activeMeta.hint}
-        </p>
-
-        <form onSubmit={handleSaveFeed} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-          <input
-            type="text"
-            value={feedLabel}
-            onChange={(e) => setFeedLabel(e.target.value)}
-            placeholder={`Label (e.g. Work ${activeMeta.name})`}
-            className="sm:col-span-4 rounded-xl bg-black/25 border border-white/15 px-3.5 py-2 text-xs text-white placeholder-white/45 focus:outline-none focus:border-amber-300"
-          />
-          <input
-            type="text"
-            required
-            value={feedUrl}
-            onChange={(e) => setFeedUrl(e.target.value)}
-            placeholder={activeMeta.placeholder}
-            className="sm:col-span-6 rounded-xl bg-black/25 border border-white/15 px-3.5 py-2 text-xs text-white placeholder-white/45 focus:outline-none focus:border-amber-300"
-          />
-          <button
-            type="submit"
-            disabled={syncingId !== null}
-            className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-white text-[#183830] font-semibold text-xs py-2 px-3 hover:bg-amber-50 cursor-pointer disabled:opacity-50"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            {syncingId ? "Syncing..." : "Link"}
-          </button>
-        </form>
-
-        {feeds.length > 0 && (
-          <div className="space-y-2 pt-2 border-t border-white/10">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] uppercase tracking-wider text-white/60 font-semibold">Connected Calendars</span>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !autoSync;
-                    setAutoSync(next);
-                    window.localStorage.setItem(AUTO_SYNC_KEY, String(next));
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium border transition cursor-pointer ${
-                    autoSync
-                      ? "bg-emerald-400/20 border-emerald-300/50 text-emerald-200"
-                      : "bg-white/5 border-white/15 text-white/60 hover:text-white"
-                  }`}
-                  title="Automatically refresh calendar feeds every 5 minutes"
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${autoSync ? "bg-emerald-300 animate-pulse" : "bg-white/40"}`} />
-                  Auto-Sync: {autoSync ? "On" : "Off"}
-                </button>
-                <button
-                  type="button"
-                  onClick={syncAllFeeds}
-                  disabled={syncingId !== null}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-200 hover:text-white cursor-pointer disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3 h-3 ${syncingId ? "animate-spin" : ""}`} />
-                  {syncingId ? "Syncing..." : "Sync All Feeds"}
-                </button>
-              </div>
-            </div>
-            {feeds.map((f) => (
-              <div key={f.id} className="flex items-center justify-between gap-3 rounded-xl bg-black/20 border border-white/10 px-3.5 py-2 text-xs">
-                <div className="min-w-0">
-                  <div className="font-medium text-white flex items-center gap-2">
-                    <Link2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    <span className="truncate">{f.label}</span>
-                    <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-white/10 text-amber-200">{f.provider}</span>
-                  </div>
-                  <div className="text-[11px] text-white/50 truncate mt-0.5">{f.url}</div>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => syncFeedUrl(f.url, f.label, f.provider, f.id)}
-                    disabled={syncingId !== null}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-medium text-amber-100 cursor-pointer disabled:opacity-50"
-                  >
-                    <RefreshCw className={`w-3 h-3 ${syncingId === f.id ? "animate-spin" : ""}`} />
-                    Sync
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveFeed(f.id)}
-                    className="p-1.5 rounded-lg text-white/60 hover:text-rose-300 hover:bg-white/10 cursor-pointer"
-                    title="Remove calendar link"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+      {linkMenuOpen && (
+        <section className="rounded-3xl bg-[#07262C]/90 border border-white/15 p-5 space-y-4 shadow-2xl">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-amber-200">Connect External Calendars</span>
+            <label className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1 text-xs font-medium text-white cursor-pointer">
+              <Upload className="w-3 h-3" />
+              {importing ? "Importing..." : "Import .ics File"}
+              <input type="file" accept=".ics,text/calendar" onChange={handleIcsUpload} className="sr-only" />
+            </label>
           </div>
-        )}
-      </section>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {PROVIDERS.map((prov) => {
+              const active = selectedProvider === prov.id;
+              return (
+                <button
+                  key={prov.id}
+                  type="button"
+                  onClick={() => setSelectedProvider(prov.id)}
+                  className={`text-left rounded-2xl border p-3 transition cursor-pointer ${
+                    active ? "border-amber-300 bg-white/15 shadow" : "border-white/15 bg-white/5 hover:bg-white/10"
+                  }`}
+                >
+                  <div className="text-xs font-semibold text-white">{prov.name}</div>
+                  <div className="text-[11px] text-white/65 mt-0.5">{prov.badge}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-xs text-white/75 bg-black/25 rounded-xl px-3.5 py-2 border border-white/10">
+            <strong className="text-amber-200">How to find your link:</strong> {activeMeta.hint}
+          </p>
+
+          <form onSubmit={handleSaveFeed} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <input
+              type="text"
+              value={feedLabel}
+              onChange={(e) => setFeedLabel(e.target.value)}
+              placeholder={`Label (e.g. Work ${activeMeta.name})`}
+              className="sm:col-span-4 rounded-xl bg-black/25 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/45 focus:outline-none focus:border-amber-300"
+            />
+            <input
+              type="text"
+              required
+              value={feedUrl}
+              onChange={(e) => setFeedUrl(e.target.value)}
+              placeholder={activeMeta.placeholder}
+              className="sm:col-span-6 rounded-xl bg-black/25 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/45 focus:outline-none focus:border-amber-300"
+            />
+            <button
+              type="submit"
+              disabled={syncingId !== null}
+              className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-white text-[#183830] font-semibold text-xs py-2 px-3 hover:bg-amber-50 cursor-pointer disabled:opacity-50"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {syncingId ? "Syncing..." : "Link"}
+            </button>
+          </form>
+
+          {feeds.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-white/10">
+              {feeds.map((f) => (
+                <div key={f.id} className="flex items-center justify-between gap-3 rounded-xl bg-black/20 border border-white/10 px-3.5 py-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-medium text-white flex items-center gap-2">
+                      <Link2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      <span className="truncate">{f.label}</span>
+                      <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-white/10 text-amber-200">{f.provider}</span>
+                    </div>
+                    <div className="text-[11px] text-white/50 truncate mt-0.5">{f.url}</div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => syncFeedUrl(f.url, f.label, f.provider, f.id)}
+                      disabled={syncingId !== null}
+                      className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-medium text-amber-100 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${syncingId === f.id ? "animate-spin" : ""}`} />
+                      Sync
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveFeed(f.id)}
+                      className="p-1.5 rounded-lg text-white/60 hover:text-rose-300 hover:bg-white/10 cursor-pointer"
+                      title="Remove calendar link"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="rounded-3xl bg-[#07262C]/85 border border-white/15 overflow-hidden shadow-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-white/15 bg-black/20">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-white/15 bg-black/20">
           <div className="flex items-center gap-2.5">
             <Calendar className="w-4 h-4 text-amber-300" />
             <h2 className="text-sm sm:text-base font-semibold text-white">
@@ -559,7 +582,7 @@ export default function MeetingsPage() {
         <div ref={gridScrollRef} className="overflow-auto max-h-[560px]">
           <div className="min-w-[700px]">
             <div className="sticky top-0 z-30 grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b border-white/15 bg-[#0A252C]/95 backdrop-blur-md">
-              <div className="py-2.5 text-center text-[10px] font-medium text-white/40 border-r border-white/10">TIME</div>
+              <div className="py-2.5 text-center text-[10px] font-medium text-white/40 border-r border-white/10">24H</div>
               {weekDays.map((d) => {
                 const key = dateKey(d);
                 const isToday = key === todayKey;
@@ -625,11 +648,10 @@ export default function MeetingsPage() {
                     {dayList.map((m) => {
                       const sDate = new Date(m.start_time);
                       const eDate = new Date(m.end_time);
-                      const startMins = (sDate.getHours() - START_HOUR) * 60 + sDate.getMinutes();
+                      const startMins = sDate.getHours() * 60 + sDate.getMinutes();
                       const durMins = Math.max(30, Math.round((eDate.getTime() - sDate.getTime()) / 60000));
-                      const clampedStart = Math.max(0, Math.min((hours.length - 0.5) * 60, startMins));
-                      const topPx = (clampedStart / 60) * HOUR_HEIGHT + 1;
-                      const heightPx = Math.max(24, Math.min(((hours.length * 60 - clampedStart) / 60) * HOUR_HEIGHT - 2, (durMins / 60) * HOUR_HEIGHT - 2));
+                      const topPx = (startMins / 60) * HOUR_HEIGHT + 1;
+                      const heightPx = Math.max(24, Math.min(((24 * 60 - startMins) / 60) * HOUR_HEIGHT - 2, (durMins / 60) * HOUR_HEIGHT - 2));
                       const style = PROVIDERS.find((p) => p.id === m.provider)?.blockStyle || PROVIDERS[0].blockStyle;
 
                       return (
@@ -640,9 +662,9 @@ export default function MeetingsPage() {
                           style={{ top: `${topPx}px`, height: `${heightPx}px` }}
                           className={`absolute inset-x-1 rounded-lg border-l-4 px-2 py-1 text-left shadow-md overflow-hidden transition hover:brightness-110 cursor-pointer ${style}`}
                         >
-                          <div className="text-[11px] font-bold leading-tight truncate">{m.title}</div>
+                          <div className="text-[11px] font-semibold leading-tight truncate">{m.title}</div>
                           {heightPx >= 34 && (
-                            <div className="text-[10px] opacity-90 truncate mt-0.5">
+                            <div className="text-[10px] opacity-85 truncate mt-0.5">
                               {sDate.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
                             </div>
                           )}
@@ -665,10 +687,10 @@ export default function MeetingsPage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/15 text-amber-200 font-semibold">
+                <span className="text-[10px] uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/15 text-amber-200 font-semibold">
                   {selectedMeeting.provider}
                 </span>
-                <h3 className="text-base font-bold mt-1.5">{selectedMeeting.title}</h3>
+                <h3 className="text-base font-bold mt-2">{selectedMeeting.title}</h3>
               </div>
               <button
                 type="button"
@@ -693,7 +715,7 @@ export default function MeetingsPage() {
                 href={selectedMeeting.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-white text-[#183830] px-4 py-2 text-xs font-semibold hover:bg-amber-50"
+                className="inline-flex items-center justify-center gap-2 w-full rounded-full bg-white text-[#183830] py-2.5 text-xs font-semibold hover:bg-amber-50 shadow-lg"
               >
                 Join Video Call
                 <ExternalLink className="w-3.5 h-3.5" />

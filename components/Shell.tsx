@@ -13,6 +13,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const hideSidebar = pathname === "/login" || pathname === "/dashboard";
   const VideoTag = "video" as unknown as React.ElementType;
   const [activeTheme, setActiveTheme] = useState<AppThemeId>("koi-pond");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
     const current = loadActiveTheme();
@@ -26,8 +27,17 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         document.documentElement.setAttribute("data-theme", custom.detail);
       }
     };
+    if (window.localStorage.getItem("planner2027_sidebar_collapsed") === "true") setSidebarCollapsed(true);
+    const onSidebar = (e: Event) => {
+      const custom = e as CustomEvent<boolean>;
+      setSidebarCollapsed(Boolean(custom.detail));
+    };
     window.addEventListener("app:theme-updated", onTheme);
-    return () => window.removeEventListener("app:theme-updated", onTheme);
+    window.addEventListener("sidebar:collapsed", onSidebar);
+    return () => {
+      window.removeEventListener("app:theme-updated", onTheme);
+      window.removeEventListener("sidebar:collapsed", onSidebar);
+    };
   }, []);
 
   return (
@@ -89,7 +99,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         )}
         <div className="flex flex-1 relative min-h-0">
           {!hideSidebar && <Sidebar />}
-          <main className={`flex-1 overflow-y-auto min-h-0 ${hideSidebar ? "" : "md:pl-64"}`}>
+          <main className={`flex-1 overflow-y-auto min-h-0 transition-all duration-300 ${hideSidebar || sidebarCollapsed ? "md:pl-16" : "md:pl-64"}`}>
             {children}
           </main>
         </div>

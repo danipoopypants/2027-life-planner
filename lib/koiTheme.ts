@@ -15,6 +15,7 @@ export const KOI_LABELS = [
   "Health",
   "My Resources",
   "Journal",
+  "Meetings",
 ];
 
 export const DEFAULT_KOI_ORANGE = "#E85D2A";
@@ -34,7 +35,7 @@ export const DEFAULT_KOI_THEME: KoiThemeConfig = {
   mode: "default",
   singleColor: DEFAULT_KOI_ORANGE,
   rotationColors: ["#E85D2A", "#F472B6", "#FBBF24", "#22D3EE", "#A78BFA"],
-  individualColors: ["#E85D2A", "#22D3EE", "#F472B6", "#34D399", "#FBBF24", "#A78BFA", "#FB7185"],
+  individualColors: ["#E85D2A", "#22D3EE", "#F472B6", "#34D399", "#FBBF24", "#A78BFA", "#FB7185", "#38BDF8"],
 };
 
 const STORAGE_KEY = "planner2027_koi_theme";

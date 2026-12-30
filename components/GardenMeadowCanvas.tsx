@@ -12,6 +12,7 @@ const ROUTES = [
   { name: "Health", href: "/gym" },
   { name: "My Resources", href: "/resources" },
   { name: "Journal", href: "/journal" },
+  { name: "Meetings", href: "/meetings" },
 ];
 
 const GARDEN_PALETTE = [
@@ -22,6 +23,7 @@ const GARDEN_PALETTE = [
   "#F28482", // Wild Rose
   "#CDB4DB", // Lavender Crocus
   "#FFF3B0", // Daisy Cream
+  "#A0C4FF", // Sky Bluebell
 ];
 
 const MEADOW_SPOTS = [
@@ -32,6 +34,7 @@ const MEADOW_SPOTS = [
   { rx: 0.78, ry: 0.53 },
   { rx: 0.30, ry: 0.74 },
   { rx: 0.68, ry: 0.73 },
+  { rx: 0.50, ry: 0.76 },
 ];
 
 type Blossom = {

@@ -22,6 +22,7 @@ import {
   Menu,
   X,
   Sparkles,
+  Video,
 } from "lucide-react";
 
 const NAV_LINKS = [
@@ -29,6 +30,7 @@ const NAV_LINKS = [
   { name: "Planner", href: "/planner", icon: LayoutList },
   { name: "Goals", href: "/goals", icon: Target },
   { name: "Calendar", href: "/calendar", icon: Calendar },
+  { name: "Meetings", href: "/meetings", icon: Video },
   { name: "Habits", href: "/habits", icon: Flame },
   { name: "Health", href: "/gym", icon: Dumbbell },
   { name: "Study Hub", href: "/study", icon: BookOpen },

@@ -12,6 +12,7 @@ const ROUTES = [
   { name: "Health", href: "/gym" },
   { name: "My Resources", href: "/resources" },
   { name: "Journal", href: "/journal" },
+  { name: "Meetings", href: "/meetings" },
 ];
 
 type Koi = {

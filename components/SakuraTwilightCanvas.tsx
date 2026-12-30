@@ -1126,11 +1126,11 @@ function bloomFrame(age: number, i: number) {
 
 const LOTUS_SPOTS = [
   { rx: 0.09, ry: 0.73 }, { rx: 0.22, ry: 0.825 }, { rx: 0.35, ry: 0.745 }, { rx: 0.5, ry: 0.83 },
-  { rx: 0.65, ry: 0.745 }, { rx: 0.78, ry: 0.825 }, { rx: 0.91, ry: 0.73 },
+  { rx: 0.65, ry: 0.745 }, { rx: 0.78, ry: 0.825 }, { rx: 0.91, ry: 0.73 }, { rx: 0.50, ry: 0.71 },
 ];
 const PHONE_SPOTS = [
   { rx: 0.2, ry: 0.68 }, { rx: 0.5, ry: 0.69 }, { rx: 0.8, ry: 0.68 }, { rx: 0.33, ry: 0.76 },
-  { rx: 0.67, ry: 0.76 }, { rx: 0.25, ry: 0.845 }, { rx: 0.75, ry: 0.845 },
+  { rx: 0.67, ry: 0.76 }, { rx: 0.25, ry: 0.845 }, { rx: 0.50, ry: 0.855 }, { rx: 0.75, ry: 0.845 },
 ];
 const ROUTES = [
   { name: "Goals", href: "/goals" },
@@ -1140,6 +1140,7 @@ const ROUTES = [
   { name: "Health", href: "/gym" },
   { name: "My Resources", href: "/resources" },
   { name: "Journal", href: "/journal" },
+  { name: "Meetings", href: "/meetings" },
 ];
 
 export default function SakuraTwilightCanvas({ backgroundOnly = false }: { backgroundOnly?: boolean }) {

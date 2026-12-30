@@ -17,11 +17,12 @@ const ROUTES: { name: string; href: string; shape: Shape; color: string }[] = [
   { name: "Health", href: "/gym", shape: "diamond", color: "#0D9488" },
   { name: "My Resources", href: "/resources", shape: "palace", color: "#15803D" },
   { name: "Journal", href: "/journal", shape: "round", color: "#DB2777" },
+  { name: "Meetings", href: "/meetings", shape: "diamond", color: "#0284C7" },
 ];
 
 const SPOTS = [
   { rx: 0.14, ry: 0.25 }, { rx: 0.32, ry: 0.3 }, { rx: 0.5, ry: 0.32 }, { rx: 0.68, ry: 0.3 },
-  { rx: 0.86, ry: 0.25 }, { rx: 0.3, ry: 0.53 }, { rx: 0.7, ry: 0.53 },
+  { rx: 0.86, ry: 0.25 }, { rx: 0.26, ry: 0.53 }, { rx: 0.50, ry: 0.55 }, { rx: 0.74, ry: 0.53 },
 ];
 const STORE_KEY = "planner2027_hk_lantern_spots";
 const SW = 21;

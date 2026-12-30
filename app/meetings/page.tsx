@@ -28,7 +28,7 @@ const PROVIDERS: { id: ProviderId; name: string; badge: string; placeholder: str
     name: "Google Calendar",
     badge: "Google Meet / Gmail",
     placeholder: "https://google.com",
-    hint: "Google Calendar -> Settings -> Select calendar -> Integrate calendar -> Secret address in iCal format.",
+    hint: "Google Calendar -> Settings -> Select calendar -> Integrate calendar -> Make available to public -> Public address in iCal format.",
   },
   {
     id: "apple",

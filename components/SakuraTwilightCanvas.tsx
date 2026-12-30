@@ -367,13 +367,15 @@ function createSakuraScene() {
       phase: i * 1.7,
     }));
 
-    ripples = [];
-    petals = Array.from({ length: Math.round(W * 0.2) }, (_, i) => {
-      const p = {} as Petal;
-      spawn(p, i % 3 === 0);
-      p.y += rand() * (p.land - p.y);
-      return p;
-    });
+    if (petals.length === 0) {
+      ripples = [];
+      petals = Array.from({ length: Math.round(W * 0.2) }, (_, i) => {
+        const pt = {} as Petal;
+        spawn(pt, i % 3 === 0);
+        pt.y += rand() * (pt.land - pt.y);
+        return pt;
+      });
+    }
   }
 
   function spawn(p: Petal, fromBonsai: boolean) {

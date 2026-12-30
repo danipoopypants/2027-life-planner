@@ -36,18 +36,29 @@ export default function BubbleCalendar({ expanded = false }: { expanded?: boolea
   const [poppingDate, setPoppingDate] = useState<string | null>(null);
   const popTimer = useRef<number | null>(null);
   const [activeTheme, setActiveTheme] = useState<AppThemeId>("koi-pond");
+  const [weekStart, setWeekStart] = useState<number>(0);
 
   useEffect(() => {
     const now = new Date();
     setViewDate(now);
     setToday(now);
     setActiveTheme(loadActiveTheme());
+    const savedWs = window.localStorage.getItem("planner2027_week_start");
+    if (savedWs !== null) setWeekStart(Number(savedWs));
     const onTheme = (e: Event) => {
       const custom = e as CustomEvent<AppThemeId>;
       if (custom.detail) setActiveTheme(custom.detail);
     };
+    const onWeekStart = (e: Event) => {
+      const custom = e as CustomEvent<number>;
+      if (typeof custom.detail === "number") setWeekStart(custom.detail);
+    };
     window.addEventListener("app:theme-updated", onTheme);
-    return () => window.removeEventListener("app:theme-updated", onTheme);
+    window.addEventListener("weekstart:updated", onWeekStart);
+    return () => {
+      window.removeEventListener("app:theme-updated", onTheme);
+      window.removeEventListener("weekstart:updated", onWeekStart);
+    };
   }, []);
 
   const year = viewDate ? viewDate.getFullYear() : 2026;
@@ -128,7 +139,8 @@ export default function BubbleCalendar({ expanded = false }: { expanded?: boolea
   };
 
   const cells: (number | null)[] = [];
-  for (let i = 0; i < firstDay; i++) cells.push(null);
+  const offset = (firstDay - weekStart + 7) % 7;
+  for (let i = 0; i < offset; i++) cells.push(null);
   for (let d = 1; d <= daysInMonth; d++) cells.push(d);
 
   return (
@@ -154,7 +166,7 @@ export default function BubbleCalendar({ expanded = false }: { expanded?: boolea
       </div>
 
       <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-cyan-200/60 mb-1.5">
-        {["S", "M", "T", "W", "T", "F", "S"].map((w, i) => (
+        {Array.from({ length: 7 }, (_, idx) => ["S", "M", "T", "W", "T", "F", "S"][(weekStart + idx) % 7]).map((w, i) => (
           <div key={i}>{w}</div>
         ))}
       </div>
